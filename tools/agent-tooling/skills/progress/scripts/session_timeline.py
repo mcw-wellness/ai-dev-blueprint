@@ -70,7 +70,8 @@ def main() -> None:
         "--days", type=float, default=4, help="with --pr-timings: the window"
     )
     parser.add_argument(
-        "--owner", default="vvs-capital", help="with --pr-timings: the GitHub owner"
+        "--owner",
+        help="with --pr-timings: the GitHub owner, required; none is assumed (Almir 2026-12-03)",
     )
     parser.add_argument(
         "--json",
@@ -96,6 +97,8 @@ def main() -> None:
     )
     args = parser.parse_args()
     if args.pr_timings is not None:
+        if not args.owner:
+            parser.error('--pr-timings needs --owner (no GitHub owner is assumed)')
         samples = time_sinks.pr_samples(args.pr_timings, args.days, args.owner)
         print(json.dumps(samples) if args.json else time_sinks.pr_report(samples))
         return

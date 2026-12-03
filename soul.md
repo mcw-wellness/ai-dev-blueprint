@@ -202,7 +202,7 @@ prompt. Write replies so it can read them:
 - **Messages Almir sends to someone else** (Slack, email) go in a ```` ```draft ```` fence; its copy button copies the
   text exactly as written, so write it in the target's own markup (Slack: `*bold*`).
 - **Tables:** a status cell opens with a state word (`Done`, `Running`, `Waiting`, `Blocked`, `Failed`, `Next`), drawn
-  in its color. **Pull requests and issues** as `repo#n` (`te#1712`) become links.
+  in its color. **Pull requests and issues** as `owner/repo#n` (`kaza/vending-id-austria#634`) become links; never a short name like `te#1712`, which links nowhere or to the wrong owner (Almir 2026-12-03: a vend-id PR written `te#633` linked to vvs-capital).
 - **Diagrams:** a ```` ```mermaid ```` fence is drawn as a picture where the terminal can show one; where it can't, it
   stays a one-line summary, so the reply must still read without it.
 - **A page or link for Almir to open:** `` `! open <path or URL>` `` gets an `[ open ]` button.

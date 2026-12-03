@@ -1,11 +1,12 @@
 import { QUOTES, code } from './blocks'
 
 // A pull request or issue named as `<repo>#<n>` is a link to it (owner, 2026-10-27: "make them hyperlinks I can click"):
-// `owner/repo`, a VVS repository (`trading.executors`, `lighter-rs`), this one, or the short names agents write.
+// only an explicit `owner/repo`, or this plugin's own repo. A short or bare name is never guessed into an owner: the
+// guessed `vvs-capital/…` links sent a vend-id PR written `te#633` to trading.executors (Almir 2026-12-03: „this mustn't
+// happen ever again").
 const OWNERS: Record<string, string> = { 'agent-tooling': 'wendelinwemhoener/agent-tooling' }
-const SHORT: Record<string, string> = { pe: 'trading.polymarket-executor', te: 'trading.executors' }
-const REPO = String.raw`[\w-]+\/[\w.-]+|(?:trading|data|research|infra|tools)\.[\w-]+|\.github-private|lighter-rs|agent-tooling|pe|te`
-// A reference and the numbers chained after it: `te#1770-#1774`, `pe#1056/#1062`, `infra.aws#899, #902`.
+const REPO = String.raw`[\w-]+\/[\w.-]+|agent-tooling`
+// A reference and the numbers chained after it: `owner/repo#1770-#1774`, `owner/repo#1056/#1062`.
 const REF = new RegExp(String.raw`(?<![\w./@#-])(${REPO})#(\d+)((?:\s?[-–/,]\s?#\d+)*)(?![\w-])`, 'g')
 // What keeps its text: a code span, a link or reference link, an autolink or bare URL, and a quoted reply the Reply band
 // matches as written.
@@ -15,7 +16,7 @@ const KEEP = new RegExp(
 )
 
 const url = (repo: string, n: string): string => {
-  const full = OWNERS[repo] ?? (repo.includes('/') ? repo : `vvs-capital/${SHORT[repo] ?? repo}`)
+  const full = OWNERS[repo] ?? repo
   // GitHub sends an issue's number on to its pull request.
   return `https://github.com/${full}/issues/${n}`
 }
