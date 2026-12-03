@@ -12,15 +12,17 @@ const message = (text: string) =>
     props: { text, isFirstOfReply: true },
   }) as const
 
-test('a pull request named by its repository links to it, each number of a chain to its own', () => {
-  expect(linked('Merged te#1770-#1774 and pe#1056/#1062.')).toBe(
-    `Merged [te#1770](${GH}/vvs-capital/trading.executors/issues/1770)-[#1774](${GH}/vvs-capital/trading.executors/issues/1774)` +
-      ` and [pe#1056](${GH}/vvs-capital/trading.polymarket-executor/issues/1056)/[#1062](${GH}/vvs-capital/trading.polymarket-executor/issues/1062).`,
+test('a pull request named as owner/repo#n links to it, each number of a chain to its own', () => {
+  expect(linked('Merged kaza/vending-id-austria#630-#633 and octo/cat#3/#4.')).toBe(
+    `Merged [kaza/vending-id-austria#630](${GH}/kaza/vending-id-austria/issues/630)-[#633](${GH}/kaza/vending-id-austria/issues/633)` +
+      ` and [octo/cat#3](${GH}/octo/cat/issues/3)/[#4](${GH}/octo/cat/issues/4).`,
   )
-  expect(linked('(infra.aws#899, agent-tooling#186, octo/cat#3)')).toBe(
-    `([infra.aws#899](${GH}/vvs-capital/infra.aws/issues/899), [agent-tooling#186](${GH}/wendelinwemhoener/agent-tooling/issues/186),` +
-      ` [octo/cat#3](${GH}/octo/cat/issues/3))`,
-  )
+  expect(linked('(agent-tooling#186)')).toBe(`([agent-tooling#186](${GH}/wendelinwemhoener/agent-tooling/issues/186))`)
+})
+
+test('a short or bare repository name is never guessed into a link (Almir 2026-12-03: te#633 for a vend-id PR linked to vvs-capital)', () => {
+  for (const md of ['Merged te#633 and pe#1056.', 'infra.aws#899', 'trading.executors#1774', 'lighter-rs#5', '.github-private#2'])
+    expect(linked(md)).toBe(md)
 })
 
 test('code, links, URLs, quoted replies, fences and bare numbers keep their text', () => {
@@ -43,9 +45,9 @@ test('a reference is a link in a table, and in prose the engine draws', async ($
     const { Text } = $.ui.resolve(e)
     return <Text>{(e.props as { text: string }).text}</Text>
   })
-  const href = `${GH}/vvs-capital/trading.polymarket-executor/issues/1071`
-  const table = await $.ui.mount(message('| State | Step |\n|---|---|\n| Running | Ranges (pe#1071) |'))
+  const href = `${GH}/octo/cat/issues/1071`
+  const table = await $.ui.mount(message('| State | Step |\n|---|---|\n| Running | Ranges (octo/cat#1071) |'))
   expect((await table.find({ type: 'Link' }))?.props).toMatchObject({ href })
-  const prose = await $.ui.mount(message('Remaining: dominated by pe#1071 CI.'))
-  expect((await prose.find({ type: 'Text' }))?.text).toBe(`Remaining: dominated by [pe#1071](${href}) CI.`)
+  const prose = await $.ui.mount(message('Remaining: dominated by octo/cat#1071 CI.'))
+  expect((await prose.find({ type: 'Text' }))?.text).toBe(`Remaining: dominated by [octo/cat#1071](${href}) CI.`)
 })
