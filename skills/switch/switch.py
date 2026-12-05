@@ -5,13 +5,15 @@
                         and ends Claude.
 `switch.py resume <f>`  (run by tools/claude-router/claude-session once Claude has exited) copies the
                         now-complete transcript into the target profile, makes it the active profile
-                        and resumes the conversation there through that profile's launcher, which
-                        sets its colour.
+                        and resumes the conversation there. No launcher and no router: the window
+                        keeps the colour it started with (Almir, 2026-12-05).
 """
 import json
 import os
+import shlex
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 BLUEPRINT = Path(__file__).resolve().parents[2]
@@ -19,6 +21,8 @@ sys.path.insert(0, str(BLUEPRINT / "tools" / "auto-continue"))
 from auto_continue import prepare_resume  # noqa: E402
 
 KILL_DELAY_S = 2  # lets the /switch tool call return before Claude is ended
+MAX_REQUEST_AGE_S = 60  # older = left over from a tab closed mid-switch: never resume it
+SESSION = BLUEPRINT / "tools" / "claude-router" / "claude-session"
 
 
 def ps(field, pid):
@@ -42,25 +46,30 @@ def set_active(home: Path, target):
     (home / ".claude" / "active-profile").write_text(f"{target}\n")
 
 
-def write_request(home: Path, tty, target, sid, cwd):
+def write_request(home: Path, tty, target, sid, cwd, now=None):
     """Ask the claude-session wrapper of terminal tab `tty` to resume `sid` on `target`."""
     if not tty or tty == "??":
         raise SystemExit("this Claude has no terminal tab, so nothing can restart it in place")
     f = home / ".claude" / "switch-requests" / tty
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({"target": target, "sid": sid, "cwd": cwd}))
+    f.write_text(json.dumps({"target": target, "sid": sid, "cwd": cwd,
+                             "at": time.time() if now is None else now}))
     return f
 
 
-def take_request(f: Path):
-    req = json.loads(f.read_text())
-    f.unlink()  # one request, one restart: a failed resume must not fire again on the next exit
+def take_request(f: Path, now=None):
+    text = f.read_text()
+    f.unlink()  # one request, one restart: a broken or failed one must not fire again on the next exit
+    req = json.loads(text)
+    age = (time.time() if now is None else now) - req["at"]
+    if age > MAX_REQUEST_AGE_S:
+        raise SystemExit(f"ignored a /switch request {age:.0f} s old (to {req['target']}): "
+                         "left over from a tab closed mid-switch")
     return req
 
 
 def resume_command(target, sid):
-    """The target's own launcher: claude-<name> sets its colour; plain `claude` (the router) opens
-    the active profile, which set_active has just made `default`."""
+    """By-hand fallback only: the target's launcher (claude-<name>, or the router for default)."""
     return ["claude" if target == "default" else f"claude-{target}", "--resume", sid]
 
 
@@ -68,6 +77,16 @@ def resume_env(env):
     """The launchers set their own profile; the old one must not leak into the new process."""
     drop = {"CLAUDE_CONFIG_DIR", "CLAUDE_INSTANCE", "CLAUDE_SESSION_WRAPPED"}
     return {k: v for k, v in env.items() if k not in drop}
+
+
+def resume_exec(home: Path, target, sid, env):
+    """claude-session + the real binary with the target's profile: no colour change, no router race."""
+    env = resume_env(env)
+    if target != "default":
+        env |= {"CLAUDE_CONFIG_DIR": str(home / f".claude-{target}"), "CLAUDE_INSTANCE": target}
+    cmd = [str(SESSION), str(home / ".local" / "bin" / "claude"),
+           "--dangerously-skip-permissions", "--verbose", "--resume", sid]
+    return cmd, env
 
 
 def request(target):
@@ -81,9 +100,12 @@ def request(target):
     s = find_session(os.getppid(), lambda p: int(ps("ppid", p) or 0), lambda p: ps("comm", p),
                      config / "sessions")
     if os.environ.get("CLAUDE_SESSION_WRAPPED") != "1":
+        prepare_resume(Path.home(), target, s["sessionId"])  # copied now, so the by-hand resume finds it
+        set_active(Path.home(), target)
         raise SystemExit("this window's Claude was not started through claude-session, so nothing would "
-                         f"restart it. Type /exit, then run: cd {s['cwd']} && "
-                         + " ".join(resume_command(target, s["sessionId"])))
+                         "restart it. The conversation is already copied. Type /exit, then run:\n  "
+                         f"cd {shlex.quote(s['cwd'])} && " + shlex.join(resume_command(target, s["sessionId"])))
+    os.kill(s["pid"], 0)  # fails loud now if we may not signal Claude, instead of silently later
     write_request(Path.home(), ps("tty", s["pid"]), target, s["sessionId"], s["cwd"])
     subprocess.Popen(["/bin/sh", "-c", f"sleep {KILL_DELAY_S}; kill -TERM {s['pid']}"],
                      start_new_session=True, stdin=subprocess.DEVNULL,
@@ -96,8 +118,8 @@ def resume(req_file):
     prepare_resume(Path.home(), req["target"], req["sid"])  # copies the transcript into the target
     set_active(Path.home(), req["target"])
     os.chdir(req["cwd"])
-    cmd = resume_command(req["target"], req["sid"])
-    os.execvpe(cmd[0], cmd, resume_env(os.environ))
+    cmd, env = resume_exec(Path.home(), req["target"], req["sid"], os.environ)
+    os.execve(cmd[0], cmd, env)
 
 
 def main(argv):

@@ -27,7 +27,10 @@ class Request(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = switch.write_request(Path(d), "ttys001", "eventus", "s1", "/work")
             self.assertEqual(f, Path(d) / ".claude" / "switch-requests" / "ttys001")
-            self.assertEqual(json.loads(f.read_text()), {"target": "eventus", "sid": "s1", "cwd": "/work"})
+            req = json.loads(f.read_text())
+            self.assertEqual({k: req[k] for k in ("target", "sid", "cwd")},
+                             {"target": "eventus", "sid": "s1", "cwd": "/work"})
+            self.assertIn("at", req)
 
     def test_no_terminal_is_an_error(self):
         with tempfile.TemporaryDirectory() as d:
@@ -36,7 +39,24 @@ class Request(unittest.TestCase):
                     switch.write_request(Path(d), tty, "eventus", "s1", "/work")
 
 
+class ResumeExec(unittest.TestCase):
+    """Resume keeps the window's colour: claude-session + the real binary, no launcher, no router."""
+    def test_named_profile_gets_its_config_dir_and_no_colour_launcher(self):
+        cmd, env = switch.resume_exec(Path("/h"), "eventus", "s1",
+                                      {"CLAUDE_CONFIG_DIR": "/h/.claude-eventus2", "CLAUDE_INSTANCE": "eventus2",
+                                       "CLAUDE_SESSION_WRAPPED": "1", "PATH": "/bin"})
+        self.assertEqual(cmd, [str(switch.SESSION), "/h/.local/bin/claude",
+                               "--dangerously-skip-permissions", "--verbose", "--resume", "s1"])
+        self.assertEqual(env, {"PATH": "/bin", "CLAUDE_CONFIG_DIR": "/h/.claude-eventus", "CLAUDE_INSTANCE": "eventus"})
+
+    def test_default_runs_without_a_config_dir_and_skips_the_router(self):
+        cmd, env = switch.resume_exec(Path("/h"), "default", "s1", {"CLAUDE_CONFIG_DIR": "/x", "PATH": "/bin"})
+        self.assertEqual(cmd[1], "/h/.local/bin/claude")
+        self.assertEqual(env, {"PATH": "/bin"})
+
+
 class ResumeCommand(unittest.TestCase):
+    """Only for the by-hand fallback (a window started before claude-session)."""
     def test_named_profile_resumes_through_its_coloured_launcher(self):
         self.assertEqual(switch.resume_command("eventus", "s1"), ["claude-eventus", "--resume", "s1"])
 
@@ -50,10 +70,26 @@ class ResumeCommand(unittest.TestCase):
 
 
 class TakeRequest(unittest.TestCase):
+    def test_malformed_request_is_removed_before_it_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "ttys001"
+            f.write_text('{"target": "even')
+            with self.assertRaises(ValueError):
+                switch.take_request(f)
+            self.assertFalse(f.exists())
+
+    def test_stale_request_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = switch.write_request(Path(d), "ttys001", "eventus", "s1", "/work", now=1000.0)
+            with self.assertRaises(SystemExit):
+                switch.take_request(f, now=1000.0 + switch.MAX_REQUEST_AGE_S + 1)
+            self.assertFalse(f.exists())
+
     def test_reads_and_removes_the_request(self):
         with tempfile.TemporaryDirectory() as d:
             f = switch.write_request(Path(d), "ttys001", "eventus", "s1", "/work")
-            self.assertEqual(switch.take_request(f), {"target": "eventus", "sid": "s1", "cwd": "/work"})
+            req = switch.take_request(f)
+            self.assertEqual((req["target"], req["sid"], req["cwd"]), ("eventus", "s1", "/work"))
             self.assertFalse(f.exists())
 
 
