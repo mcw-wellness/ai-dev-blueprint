@@ -24,12 +24,12 @@ profile reuses its human's colour.
 
 | Name | Launcher | Config home (`CLAUDE_CONFIG_DIR`) | Account | Colour (hex / 16-bit RGB) |
 |---|---|---|---|---|
-| eventus | `claude-eventus` | `~/.claude-eventus/` | Eventus work | Midnight Indigo `#0C1445` `{3084,5140,17733}` |
+| eventus | `claude-eventus` | `~/.claude-eventus/` | Eventus work (`almir.kazazic@`) | Midnight Indigo `#0C1445` `{3084,5140,17733}` |
+| eventus2 | `claude-eventus2` | `~/.claude-eventus2/` | Eventus work (`akazazic@`); same `settings.json` as eventus | Deep Teal `#0B3A3A` `{2827,14906,14906}` |
 | tcp | `claude-tcp` | `~/.claude-tcp/` | TCP work | Royal Plum `#2A0A3D` `{10794,2570,15677}` |
-| almir | `claude-almir` | `~/.claude-almir/` | Personal | Graphite `#202028` `{8224,8224,10280}` |
-| (default) | `claude` | `~/.claude/` | Default | terminal default |
+| (default) | `claude` → router | last-used profile (`~/.claude/active-profile`) | see [tools/claude-router](tools/claude-router/README.md) | Black |
 
-Every named Claude launcher runs: `caffeinate -i claude --dangerously-skip-permissions --verbose`.
+Every named Claude launcher runs: `claude-session claude --dangerously-skip-permissions --verbose` ([tools/claude-router](tools/claude-router/README.md): it wraps `caffeinate -i` and restarts the session in place after `/switch`).
 `caffeinate -i` holds the Mac awake (screen may sleep, Wi-Fi stays up) for as long as the session
 is open; Claude Code's own caffeinate only covers active turns, so idle sessions slept on battery.
 Lid close still sleeps.
@@ -38,7 +38,7 @@ Lid close still sleeps.
 
 | Name | Launcher | Config home (`CODEX_HOME`) | Account | Colour (hex / 16-bit RGB) |
 |---|---|---|---|---|
-| almir | `codex-almir` | `~/.codex-almir/` | Personal | Graphite `#202028` `{8224,8224,10280}` (matches claude-almir) |
+| almir | `codex-almir` | `~/.codex-almir/` | Personal | Graphite `#202028` `{8224,8224,10280}` |
 | vvs | `codex-vvs` | `~/.codex-vvs/` | VVS work | Midnight Indigo `#0C1445` `{3084,5140,17733}` |
 | (default) | `codex` | `~/.codex/` | Default | terminal default |
 
@@ -68,7 +68,7 @@ mk-launcher() {
     echo "# ${tool} - ${name} instance"
     echo "osascript -e 'tell application \"Terminal\" to set background color of selected tab of front window to {${r}, ${g}, ${b}}' 2>/dev/null"
     if [ "$tool" = claude ]; then
-      echo "CLAUDE_CONFIG_DIR=\"\$HOME/.claude-${name}\" CLAUDE_INSTANCE=\"${name}\" exec caffeinate -i claude --dangerously-skip-permissions --verbose \"\$@\""
+      echo "CLAUDE_CONFIG_DIR=\"\$HOME/.claude-${name}\" CLAUDE_INSTANCE=\"${name}\" exec \"\$HOME/bin/claude-session\" claude --dangerously-skip-permissions --verbose \"\$@\""
     else
       echo "CODEX_HOME=\"\$HOME/.codex-${name}\" exec codex --yolo \"\$@\""
     fi
@@ -79,7 +79,7 @@ mk-launcher() {
 
 mk-launcher claude eventus 3084  5140  17733   # Midnight Indigo #0C1445
 mk-launcher claude tcp     10794 2570  15677   # Royal Plum      #2A0A3D
-mk-launcher claude almir   8224  8224  10280   # Graphite        #202028
+mk-launcher claude eventus2 2827 14906 14906   # Deep Teal       #0B3A3A
 mk-launcher codex  almir   8224  8224  10280   # Graphite        #202028
 mk-launcher codex  vvs     3084  5140  17733   # Midnight Indigo #0C1445
 ```
@@ -92,10 +92,10 @@ colours there.
 
 ## Step 2 — Claude instances
 
-For each named instance (`eventus`, `tcp`, `almir`):
+For each named instance (`eventus`, `eventus2`, `tcp`):
 
 ```bash
-for name in eventus tcp almir; do
+for name in eventus eventus2 tcp; do
   mkdir -p ~/.claude-$name
   # Share CLAUDE.md, skills, plugins, chrome from the default home (see setup.md)
   for item in CLAUDE.md skills plugins chrome; do
@@ -131,7 +131,6 @@ Then per instance:
 |---|---|
 | **eventus** | `env`: `EVENTUS_DATA_REPO=/…/eventus/ai-support-agent-knowledge`, `JIRA_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN=<PLACEHOLDER>`. Marketplaces `eventus-poc` (`EventusSystems/poc-claude-plugin`) + `snakeo-co-commands` (`SnakeO/claude-co-commands`). `tui:"fullscreen"`, `autoCompactEnabled:true`, `agentPushNotifEnabled:true`, `remoteControlAtStartup:false` |
 | **tcp** | `model:"opus[1m]"`. Marketplace `tcp-marketplace` (`tcp-advisors/tcp-claude-plugins`) + plugin `tcp-feature-db@tcp-marketplace`. `tui:"fullscreen"`, `showThinkingSummaries:true` |
-| **almir** | `permissions.defaultMode:"auto"`, `model:"opus[1m]"`, `skipAutoPermissionPrompt:true`. Plugins add `stripe` + `frontend-design`; **disable** `claude-md-management`. `tui:"fullscreen"` |
 | **(default `~/.claude`)** | `permissions.defaultMode:"bypassPermissions"` (+ explicit allow list). This is the home the named instances symlink `CLAUDE.md`/`skills`/`plugins`/`chrome` from — set it up first. |
 
 > The default `~/.claude/CLAUDE.md` is a single line: `@~/Documents/GitHub/ai-dev-blueprint/AGENTS.md`.

@@ -1,0 +1,12 @@
+#!/bin/bash
+# Runs one interactive Claude session: `claude-session <claude binary> <args…>`. Every launcher
+# (claude-<name>, the `claude` router) ends here. If /switch asked for another profile while it
+# ran, the request names this terminal tab, and we hand over to switch.py, which resumes the
+# conversation on that profile in this same window. See README.md.
+export CLAUDE_SESSION_WRAPPED=1   # switch.py refuses to run without it: nothing would restart Claude
+caffeinate -i "$@"
+rc=$?
+tty_path=${CLAUDE_SWITCH_TTY:-$(tty)} || exit $rc
+req="$HOME/.claude/switch-requests/$(basename "$tty_path")"
+[ -f "$req" ] && exec python3 "${CLAUDE_SWITCH_PY:-$HOME/.claude/skills/switch/switch.py}" resume "$req"
+exit $rc

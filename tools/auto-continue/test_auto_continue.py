@@ -277,6 +277,16 @@ class ResumeInTest(unittest.TestCase):
         copied = (root / ".claude-b" / "projects" / "-tmp-proj" / "s1.jsonl").read_text()
         self.assertEqual((copied, cmd), ('{"type":"user"}\n', ["claude-b", "--resume", "s1"]))
 
+    def test_default_target_bypasses_the_claude_router(self):
+        # Plain `claude` is the router (tools/claude-router): it opens the *active* profile, not default.
+        root = Path(tempfile.mkdtemp())
+        src = root / ".claude-a" / "projects" / "-tmp-proj"
+        src.mkdir(parents=True)
+        (src / "s1.jsonl").write_text('{"type":"user"}\n')
+        (root / ".claude").mkdir()
+        cmd = ac.prepare_resume(root, "default", "s1")
+        self.assertEqual(cmd, [str(root / ".local" / "bin" / "claude"), "--resume", "s1"])
+
 
 if __name__ == "__main__":
     unittest.main()

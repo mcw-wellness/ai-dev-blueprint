@@ -1,0 +1,38 @@
+#!/bin/bash
+# `claude` router: opens the profile used last (~/.claude/active-profile), black background.
+# /switch <profile> rewrites that file. The status line shows which account it is.
+# Installed as ~/bin/claude (ahead of ~/.local/bin on PATH). See README.md.
+REAL="${CLAUDE_ROUTER_REAL:-$HOME/.local/bin/claude}"
+
+# Already inside a profile (a claude-<name> launcher exported it): don't re-route.
+[ -n "${CLAUDE_CONFIG_DIR:-}" ] && exec "$REAL" "$@"
+
+state="$HOME/.claude/active-profile"
+if [ ! -f "$state" ]; then
+  echo "claude: no $state. Write a profile name into it (e.g. echo eventus2 > $state) or use /switch." >&2
+  exit 1
+fi
+p=$(tr -d '[:space:]' < "$state")
+if [ "$p" = default ]; then
+  dir="$HOME/.claude"
+else
+  dir="$HOME/.claude-$p"
+fi
+if [ -z "$p" ] || [ ! -d "$dir" ]; then
+  echo "claude: active profile '$p' (from $state) has no folder $dir" >&2
+  exit 1
+fi
+# The default profile is the one with no CLAUDE_CONFIG_DIR: its Keychain login is keyed on that.
+[ "$p" != default ] && export CLAUDE_CONFIG_DIR="$dir" CLAUDE_INSTANCE="$p"
+
+# Subcommands must not be preceded by global flags (the CLI would drop their arguments).
+case "${1:-}" in
+  agents|attach|auth|auto-mode|doctor|gateway|import|install|logs|mcp|plugin|plugins|project|respawn|rm|setup-token|stop|kill|ultrareview|update|upgrade)
+    exec "$REAL" "$@" ;;
+esac
+for a in "$@"; do
+  case "$a" in -p|--print) exec "$REAL" "$@" ;; esac
+done
+
+osascript -e 'tell application "Terminal" to set background color of selected tab of front window to {0, 0, 0}' 2>/dev/null
+exec "$(dirname "$(readlink -f "$0")")/claude-session" "$REAL" --dangerously-skip-permissions --verbose "$@"
