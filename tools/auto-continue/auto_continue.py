@@ -343,7 +343,9 @@ def prepare_resume(home, target, sid):
     dest = target_dir / "projects" / src.parent.name / src.name
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src, dest)
-    return ["claude" if target == "default" else f"claude-{target}", "--resume", sid]
+    # Plain `claude` is the router (tools/claude-router), which opens the active profile: bypass it.
+    launcher = str(home / ".local" / "bin" / "claude") if target == "default" else f"claude-{target}"
+    return [launcher, "--resume", sid]
 
 
 def ensure_terminal_permission():

@@ -1,0 +1,35 @@
+# claude-router
+
+Plain `claude` opens **the profile you used last**, on a black background. It stays there until you
+`/switch <profile>`, which also makes that profile the new default. The status line shows the
+account email, so you always see which one you're on. (Almir, 2026-12-05: "per default it should
+open whatever was the latest … and this stays until I tell it to switch".)
+
+- State: `~/.claude/active-profile`, one profile name (`eventus2`, `tcp`, … or `default`).
+- Subcommands (`claude mcp …`) and `-p` run on the active profile with no extra flags or colour.
+- Inside a profile already (`CLAUDE_CONFIG_DIR` set, as every `claude-<name>` launcher does), it
+  passes straight through. The coloured `claude-<name>` launchers keep working as before.
+- No state file, or a profile without a folder → it stops with an error, never guesses.
+
+## Switching profile in the same window: `claude-session`
+
+Every interactive launcher (`claude-<name>` and this router) runs Claude through `claude-session`
+instead of exec-ing it. `/switch <profile>` (skills/switch) leaves a request in
+`~/.claude/switch-requests/<tty>` and ends Claude; `claude-session` then sees the request for its own
+terminal tab and runs `switch.py resume`, which copies the finished transcript into the target
+profile, makes it the active profile and execs the target's launcher with `--resume`. Same tab, the
+target's colour, no new window. (Almir, 2026-12-05: the new-window `/switch` opened a white window
+and was "unusable".)
+
+A Claude not started through `claude-session` (an old launcher, or a window opened before the
+change) gets a clear error from `/switch` with the two commands to run by hand.
+
+## Install
+
+```bash
+ln -s ~/Documents/GitHub/ai-dev-blueprint/tools/claude-router/claude ~/bin/claude   # ~/bin must precede ~/.local/bin on PATH
+ln -s ~/Documents/GitHub/ai-dev-blueprint/tools/claude-router/claude-session ~/bin/claude-session
+echo eventus2 > ~/.claude/active-profile
+```
+
+Tests: `bash test_claude_router.sh`
