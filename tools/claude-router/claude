@@ -22,6 +22,35 @@ if [ -z "$p" ] || [ ! -d "$dir" ]; then
   echo "claude: active profile '$p' (from $state) has no folder $dir" >&2
   exit 1
 fi
+# `claude --resume <session id>` (also -r <id>, --resume=<id>): the chat may live in any profile.
+# Copy it into the default profile and open it there, in the folder it was started in
+# (Almir, 2026-12-08: "find the chat anywhere and let me work with my default claude profile").
+sid=""; prev=""
+for a in "$@"; do
+  case "$prev" in --resume|-r) sid="$a" ;; esac
+  case "$a" in --resume=*) sid="${a#--resume=}" ;; esac
+  prev="$a"
+done
+if [[ "$sid" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+  src=$(ls -t "$HOME"/.claude*/projects/*/"$sid.jsonl" 2>/dev/null | head -1)
+  if [ -z "$src" ]; then
+    echo "claude: no chat $sid in any profile ($HOME/.claude*/projects)" >&2
+    exit 1
+  fi
+  dest="$HOME/.claude/projects/$(basename "$(dirname "$src")")"
+  if [ "$(dirname "$src")" != "$dest" ]; then
+    mkdir -p "$dest" && cp -p "$src" "$dest/" || exit 1
+    if [ -d "${src%.jsonl}" ]; then cp -Rp "${src%.jsonl}" "$dest/" || exit 1; fi
+  fi
+  cwd=$(grep -m1 -o '"cwd":"[^"]*"' "$src" | sed 's/^"cwd":"//; s/"$//')
+  if [ -n "$cwd" ] && [ -d "$cwd" ]; then
+    cd "$cwd" || exit 1
+  else
+    echo "claude: chat $sid was started in '$cwd', which is gone; resuming from $PWD" >&2
+  fi
+  p=default
+fi
+
 # The default profile is the one with no CLAUDE_CONFIG_DIR: its Keychain login is keyed on that.
 [ "$p" != default ] && export CLAUDE_CONFIG_DIR="$dir" CLAUDE_INSTANCE="$p"
 
