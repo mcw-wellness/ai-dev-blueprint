@@ -11,6 +11,14 @@ open whatever was the latest … and this stays until I tell it to switch".)
   passes straight through. The coloured `claude-<name>` launchers keep working as before.
 - No state file, or a profile without a folder → it stops with an error, never guesses.
 
+## Resume a chat from any profile: `claude --resume <session id>`
+
+`claude --resume <id>` (also `-r <id>`, `--resume=<id>`) looks for the chat in every profile
+(`~/.claude*/projects/*/<id>.jsonl`), copies the newest copy into the default profile (`~/.claude`),
+changes to the folder the chat was started in and opens it there, on black. The active profile is
+left alone. An id no profile has is an error. `--resume` without an id (the picker) works as before.
+(Almir, 2026-12-08: "find the chat anywhere and let me work with my default claude profile".)
+
 ## Switching profile in the same window: `claude-session`
 
 Every interactive launcher (`claude-<name>` and this router) runs Claude through `claude-session`
