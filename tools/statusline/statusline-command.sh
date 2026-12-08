@@ -94,8 +94,7 @@ fi
 
 [ -n "$cwd" ] && out="${out} $(printf '\033[33m\xf0\x9f\x93\x81 %s\033[0m' "$cwd")"
 [ -n "$branch" ] && out="${out} $(printf '\033[32m(%s)\033[0m' "$branch")"
-[ -n "$profile" ] && out="${out} $(printf '\033[94m[%s]\033[0m' "$profile")"
-out="${out} $(printf "${mode_color}[%s]\033[0m" "$mode_label")"
+[ -n "$profile" ] && out="${out} $(printf '\033[94mprofile: %s\033[0m' "$profile")"
 [ -n "$email" ] && out="${out} $(printf '\033[90m%s\033[0m' "$email")"
 
 # Weekly limit of every logged-in profile, from ai-usage. Cached 1 h and refreshed in the
