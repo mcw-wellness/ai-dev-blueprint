@@ -56,8 +56,13 @@ if [ "${CLAUDE_STATUSLINE_DEBUG:-}" = "1" ]; then
 fi
 
 # Account email for the active profile, mtime-cached.
-claude_json="$config_dir/.claude.json"
-[ -f "$claude_json" ] || claude_json="$HOME/.claude.json"
+# The default profile (no CLAUDE_CONFIG_DIR) keeps its login in ~/.claude.json; a stray
+# ~/.claude/.claude.json without a login hid the email there (Almir, 2026-12-08).
+if [ -n "${CLAUDE_CONFIG_DIR:-}" ] && [ -f "$CLAUDE_CONFIG_DIR/.claude.json" ]; then
+  claude_json="$CLAUDE_CONFIG_DIR/.claude.json"
+else
+  claude_json="$HOME/.claude.json"
+fi
 email=""
 if [ -f "$claude_json" ]; then
   cache="$config_dir/.statusline-account"
