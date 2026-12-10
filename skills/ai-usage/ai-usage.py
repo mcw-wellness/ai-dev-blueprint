@@ -263,12 +263,34 @@ def main_weekly():
     print(weekly_line([(profile_name(d), p) for d, p in zip(dirs, pcts)]))
 
 
-def main_switch_hint(current):
-    """JSON for the switch-local band: this profile's 5-hour % and the freshest profile to switch to."""
+ROWS_CACHE = HOME / ".cache" / "ai-usage" / "session-rows.json"
+ROWS_MAX_AGE_S = 120
+
+
+def cached_rows(now, fetch, cache=ROWS_CACHE, max_age=ROWS_MAX_AGE_S):
+    """Every open Claude window asks every 2 minutes; one fetch per 2 minutes for all of them, or the usage server
+    answers 429 (2026-12-10)."""
+    if cache.exists():
+        saved = json.loads(cache.read_text())
+        if now - saved["at"] < max_age:
+            return saved["rows"]
+    rows = fetch()
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    tmp = cache.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"at": now, "rows": rows}))
+    tmp.replace(cache)
+    return rows
+
+
+def fetch_rows():
     dirs = [d for d in claude_profiles() if (keychain_oauth(d) or {}).get("expiresAt")]
     with ThreadPoolExecutor(max(1, len(dirs))) as ex:
-        rows = list(ex.map(session_row, dirs))
-    print(json.dumps(switch_hint(rows, current)))
+        return list(ex.map(session_row, dirs))
+
+
+def main_switch_hint(current):
+    """JSON for the switch-local band: this profile's 5-hour % and the freshest profile to switch to."""
+    print(json.dumps(switch_hint(cached_rows(time.time(), fetch_rows), current)))
 
 
 def main():

@@ -48,5 +48,26 @@ class SwitchHint(unittest.TestCase):
                          {"profile": "vvs", "session": None, "switch_to": None, "switch_session": None})
 
 
+class CachedRows(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        self.cache = Path(tempfile.mkdtemp()) / "rows.json"
+        self.calls = 0
+
+    def fetch(self):
+        self.calls += 1
+        return [row("eventus", self.calls)]
+
+    def test_windows_share_one_fetch_for_two_minutes(self):
+        au.cached_rows(1000, self.fetch, self.cache)
+        rows = au.cached_rows(1100, self.fetch, self.cache)
+        self.assertEqual((self.calls, rows[0]["session"]), (1, 1))
+
+    def test_older_than_two_minutes_fetches_again(self):
+        au.cached_rows(1000, self.fetch, self.cache)
+        rows = au.cached_rows(1121, self.fetch, self.cache)
+        self.assertEqual((self.calls, rows[0]["session"]), (2, 2))
+
+
 if __name__ == "__main__":
     unittest.main()
