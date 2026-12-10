@@ -1,1 +1,1 @@
-{ "name": "switch-local", "version": "0.1.0", "description": "/switch <profile> runs switch.py locally, with no model call, so it works when the usage limit is reached" }
+{ "name": "switch-local", "version": "0.2.0", "description": "/switch <profile> runs switch.py locally, with no model call, so it works when the usage limit is reached; shows the 5-hour use and, from 90%, a red button that switches to the freshest profile", "types": "./types/index.d.ts" }
