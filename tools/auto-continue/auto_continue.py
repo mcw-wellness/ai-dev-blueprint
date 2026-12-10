@@ -330,6 +330,38 @@ def run_action(action, fx, s, profile, label, transcript):
 
 # ---------------------------------------------------------------- moving a session
 
+def login_of(home, target):
+    """The account a profile is logged in as ({accountUuid, organizationUuid}), or None when it isn't."""
+    config = home / ".claude.json" if target == "default" else home / f".claude-{target}" / ".claude.json"
+    if not config.exists():
+        return None
+    account = json.loads(config.read_text()).get("oauthAccount") or {}
+    return account if account.get("accountUuid") and account.get("organizationUuid") else None
+
+
+def adopt_owner(transcript, login):
+    """Claude Code asks „This session belongs to another account" when the chat file's `session-owner` lines name
+    another account. Inside the same organization the copy simply becomes the target's (what the dialog's „Copy …
+    and continue" does too). Another organization is left alone: copying a chat there shares it with that company's
+    admins, so Claude's own dialog asks Almir (2026-12-10)."""
+    if login is None:
+        return
+    lines = transcript.read_text().splitlines(keepends=True)
+    out, changed = [], False
+    for line in lines:
+        if '"session-owner"' in line:
+            entry = json.loads(line)
+            if entry.get("type") == "session-owner":
+                if entry.get("organizationUuid") != login["organizationUuid"]:
+                    return
+                if entry.get("accountUuid") != login["accountUuid"]:
+                    entry["accountUuid"] = login["accountUuid"]
+                    line, changed = json.dumps(entry) + "\n", True
+        out.append(line)
+    if changed:
+        transcript.write_text("".join(out))
+
+
 def prepare_resume(home, target, sid):
     """Copy the transcript of `sid` into profile `target`; return the command that opens it there."""
     target_dir = home / (".claude" if target == "default" else f".claude-{target}")
@@ -343,6 +375,7 @@ def prepare_resume(home, target, sid):
     dest = target_dir / "projects" / src.parent.name / src.name
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src, dest)
+    adopt_owner(dest, login_of(home, target))
     # Plain `claude` is the router (tools/claude-router), which opens the active profile: bypass it.
     launcher = str(home / ".local" / "bin" / "claude") if target == "default" else f"claude-{target}"
     return [launcher, "--resume", sid]

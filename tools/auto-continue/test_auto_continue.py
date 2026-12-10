@@ -288,5 +288,52 @@ class ResumeInTest(unittest.TestCase):
         self.assertEqual(cmd, [str(root / ".local" / "bin" / "claude"), "--resume", "s1"])
 
 
+def owner(account, org, sid="s1"):
+    return json.dumps({"type": "session-owner", "accountUuid": account, "organizationUuid": org,
+                       "via": "login", "sessionId": sid})
+
+
+class SessionOwnerTest(unittest.TestCase):
+    """Claude Code asks 'This session belongs to another account' when a chat file names another account as owner
+    (Almir 2026-12-10: the dialog after every /switch, and a task chat frozen on it for 3 hours)."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.src = self.root / ".claude-a" / "projects" / "-tmp-proj"
+        self.src.mkdir(parents=True)
+        (self.root / ".claude-b").mkdir()
+
+    def login(self, config: Path, account, org):
+        config.write_text(json.dumps({"oauthAccount": {"accountUuid": account, "organizationUuid": org}}))
+
+    def copy(self, lines, target="b"):
+        (self.src / "s1.jsonl").write_text("".join(l + "\n" for l in lines))
+        ac.prepare_resume(self.root, target, "s1")
+        return (self.root / (".claude" if target == "default" else f".claude-{target}")
+                / "projects" / "-tmp-proj" / "s1.jsonl").read_text().splitlines()
+
+    def test_same_organization_the_copy_belongs_to_the_target_account(self):
+        self.login(self.root / ".claude-b" / ".claude.json", "acc-b", "org-1")
+        out = self.copy([owner("acc-a", "org-1"), '{"type":"user"}', owner("acc-a", "org-1")])
+        self.assertEqual(out, [owner("acc-b", "org-1"), '{"type":"user"}', owner("acc-b", "org-1")])
+
+    def test_default_profile_reads_its_login_from_the_home_folder(self):
+        (self.root / ".claude").mkdir()
+        self.login(self.root / ".claude.json", "acc-d", "org-1")
+        out = self.copy([owner("acc-a", "org-1")], target="default")
+        self.assertEqual(out, [owner("acc-d", "org-1")])
+
+    def test_another_organization_keeps_the_owner_so_claude_still_asks(self):
+        # Copying a chat into another company's account shares it with that company's admins: Almir decides that
+        # in Claude's own dialog, never the script.
+        self.login(self.root / ".claude-b" / ".claude.json", "acc-b", "org-2")
+        out = self.copy([owner("acc-a", "org-1"), '{"type":"user"}'])
+        self.assertEqual(out, [owner("acc-a", "org-1"), '{"type":"user"}'])
+
+    def test_target_not_logged_in_keeps_the_file_as_it_is(self):
+        out = self.copy([owner("acc-a", "org-1")])
+        self.assertEqual(out, [owner("acc-a", "org-1")])
+
+
 if __name__ == "__main__":
     unittest.main()
