@@ -345,7 +345,7 @@ def adopt_owner(transcript, login):
     and continue" does too). Another organization is left alone: copying a chat there shares it with that company's
     admins, so Claude's own dialog asks Almir (2026-12-10)."""
     if login is None:
-        return
+        return False
     lines = transcript.read_text().splitlines(keepends=True)
     out, changed = [], False
     for line in lines:
@@ -353,17 +353,23 @@ def adopt_owner(transcript, login):
             entry = json.loads(line)
             if entry.get("type") == "session-owner":
                 if entry.get("organizationUuid") != login["organizationUuid"]:
-                    return
+                    return False
                 if entry.get("accountUuid") != login["accountUuid"]:
                     entry["accountUuid"] = login["accountUuid"]
                     line, changed = json.dumps(entry) + "\n", True
         out.append(line)
     if changed:
         transcript.write_text("".join(out))
+    return True
 
 
-def prepare_resume(home, target, sid):
-    """Copy the transcript of `sid` into profile `target`; return the command that opens it there."""
+def prepare_resume(home, target, sid, move=False):
+    """Put the chat `sid` (its file and its side folder: helper agents, tool results) into profile `target`; return
+    the command that opens it there. Same chat number, name and colour (they live in the file).
+
+    move=True (a /switch, Claude already ended): the old profile keeps nothing, so there is one current chat
+    (Almir 2026-12-10: "always move, with all parameters"). Only when the target belongs to the same organization;
+    for another one Claude's own dialog copies the chat under a new number, so the original stays where it is."""
     target_dir = home / (".claude" if target == "default" else f".claude-{target}")
     if not target_dir.is_dir():
         raise SystemExit(f"no profile {target_dir}")
@@ -375,7 +381,14 @@ def prepare_resume(home, target, sid):
     dest = target_dir / "projects" / src.parent.name / src.name
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(src, dest)
-    adopt_owner(dest, login_of(home, target))
+    side = src.with_suffix("")
+    if side.is_dir():
+        shutil.copytree(side, dest.with_suffix(""), dirs_exist_ok=True)
+    ours = adopt_owner(dest, login_of(home, target))
+    if move and ours:
+        src.unlink()
+        if side.is_dir():
+            shutil.rmtree(side)
     # Plain `claude` is the router (tools/claude-router), which opens the active profile: bypass it.
     launcher = str(home / ".local" / "bin" / "claude") if target == "default" else f"claude-{target}"
     return [launcher, "--resume", sid]

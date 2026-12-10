@@ -330,6 +330,29 @@ class SessionOwnerTest(unittest.TestCase):
         out = self.copy([owner("acc-a", "org-1"), '{"type":"user"}'])
         self.assertEqual(out, [owner("acc-a", "org-1"), '{"type":"user"}'])
 
+    def test_move_takes_the_chat_away_from_the_old_profile_with_its_side_folder(self):
+        # Almir 2026-12-10: "always move, with all parameters" — one current chat, never stale copies behind.
+        self.login(self.root / ".claude-b" / ".claude.json", "acc-b", "org-1")
+        side = self.src / "s1" / "subagents"
+        side.mkdir(parents=True)
+        (side / "agent-x.jsonl").write_text("{}\n")
+        lines = [owner("acc-a", "org-1"), '{"type":"custom-title","customTitle":"tasks"}',
+                 '{"type":"agent-color","agentColor":"cyan"}']
+        (self.src / "s1.jsonl").write_text("".join(l + "\n" for l in lines))
+        ac.prepare_resume(self.root, "b", "s1", move=True)
+        dest = self.root / ".claude-b" / "projects" / "-tmp-proj"
+        self.assertEqual((dest / "s1.jsonl").read_text().splitlines(), [owner("acc-b", "org-1")] + lines[1:])
+        self.assertTrue((dest / "s1" / "subagents" / "agent-x.jsonl").exists())
+        self.assertFalse((self.src / "s1.jsonl").exists())
+        self.assertFalse((self.src / "s1").exists())
+
+    def test_move_to_another_organization_keeps_the_original(self):
+        # Claude's own dialog copies it there under a new number; the original must stay to be found.
+        self.login(self.root / ".claude-b" / ".claude.json", "acc-b", "org-2")
+        (self.src / "s1.jsonl").write_text(owner("acc-a", "org-1") + "\n")
+        ac.prepare_resume(self.root, "b", "s1", move=True)
+        self.assertTrue((self.src / "s1.jsonl").exists())
+
     def test_target_not_logged_in_keeps_the_file_as_it_is(self):
         out = self.copy([owner("acc-a", "org-1")])
         self.assertEqual(out, [owner("acc-a", "org-1")])
