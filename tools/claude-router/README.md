@@ -31,6 +31,9 @@ colour it started with: black stays black (Almir, 2026-12-05). The status line s
 A request older than 60 s is dropped with an error (left over from a tab closed mid-switch). (Almir, 2026-12-05: the new-window `/switch` opened a white window
 and was "unusable".)
 
+`/switch` needs no model call: the `switch-local` plugin ([../switch-local](../switch-local/README.md)) answers the
+command on the machine, so it works when the profile's usage limit is reached (Almir 2026-12-10).
+
 A Claude not started through `claude-session` (an old launcher, or a window opened before the
 change) gets a clear error from `/switch` with the two commands to run by hand.
 

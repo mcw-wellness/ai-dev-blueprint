@@ -15,6 +15,7 @@ Uses unofficial endpoints (the same ones /usage and CodexBar use):
 import base64
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import time
@@ -118,6 +119,35 @@ def weekly_line(readings) -> str:
         else:
             parts.append(f"{name} {pct:.0f}%" + (" ⚠️" if pct >= 80 else ""))
     return "wk: " + " · ".join(parts) if parts else ""
+
+
+def switch_hint(rows, current):
+    """rows: [{profile, org, account, session (5-hour % or None)}] → the current profile's 5-hour % and the freshest
+    profile to /switch to: same organization (another company's account would see the chat), another account (two
+    profiles on one account share one limit), readable, and fresher than the current one."""
+    me = next((r for r in rows if r["profile"] == current), None)
+    hint = {"profile": current, "session": me["session"] if me else None, "switch_to": None, "switch_session": None}
+    if me is None:
+        return hint
+    options = [r for r in rows if r["org"] == me["org"] and r["account"] != me["account"]
+               and r["session"] is not None and (me["session"] is None or r["session"] < me["session"])]
+    if options:
+        best = min(options, key=lambda r: r["session"])
+        hint |= {"switch_to": best["profile"], "switch_session": best["session"]}
+    return hint
+
+
+def session_row(d: Path):
+    """One profile for switch_hint: its organization, account and 5-hour % (None when unreadable now)."""
+    cfg = HOME / ".claude.json" if d == HOME / ".claude" else d / ".claude.json"
+    acct = (json.loads(cfg.read_text()).get("oauthAccount") or {}) if cfg.exists() else {}
+    o = keychain_oauth(d)
+    session = None
+    if o and o.get("expiresAt") and o["expiresAt"] / 1000 > time.time():
+        session = next((lim["percent"] for lim in claude_usage(o).get("limits") or [] if lim.get("kind") == "session"),
+                       None)
+    return {"profile": profile_name(d), "org": acct.get("organizationUuid"), "account": acct.get("accountUuid"),
+            "session": session}
 
 
 def claude_report(d: Path) -> list[str]:
@@ -233,9 +263,21 @@ def main_weekly():
     print(weekly_line([(profile_name(d), p) for d, p in zip(dirs, pcts)]))
 
 
+def main_switch_hint(current):
+    """JSON for the switch-local band: this profile's 5-hour % and the freshest profile to switch to."""
+    dirs = [d for d in claude_profiles() if (keychain_oauth(d) or {}).get("expiresAt")]
+    with ThreadPoolExecutor(max(1, len(dirs))) as ex:
+        rows = list(ex.map(session_row, dirs))
+    print(json.dumps(switch_hint(rows, current)))
+
+
 def main():
     if sys.argv[1:] == ["--weekly-line"]:
         return main_weekly()
+    if sys.argv[1:2] == ["--switch-hint"]:
+        # The profile this Claude runs on: an argument, else its CLAUDE_CONFIG_DIR (absent = default).
+        here = Path(os.environ.get("CLAUDE_CONFIG_DIR") or HOME / ".claude")
+        return main_switch_hint(sys.argv[2] if len(sys.argv) > 2 else profile_name(here))
     jobs = [("CLAUDE", d, claude_report) for d in claude_profiles()] + \
            [("CODEX", d, codex_report) for d in codex_profiles()]
     with ThreadPoolExecutor(len(jobs)) as ex:
