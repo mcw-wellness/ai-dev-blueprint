@@ -19,16 +19,20 @@ These apply to every task. If a suggestion violates one, call it out.
 
 When Almir pastes a password (or a key, a PIN, a recovery code), Claude asks **one** short question, which account it
 belongs to (skip it when the account is obvious from the conversation), and stores it at once with `pw`
-([tools/pw/pw](tools/pw/pw), on PATH as `~/bin/pw`): the macOS login Keychain, encrypted by macOS, free, no extra app.
+([tools/pw/pw](tools/pw/pw), on PATH as `~/bin/pw`): **Bitwarden Free**, EU cloud (`vault.bitwarden.eu`, account
+kazazic@gmail.com), so the same passwords are there on Mac, Windows, Linux, phone and in Chrome. Only the Bitwarden
+master password stays on each machine (macOS Keychain / OS keyring), as `bitwarden-master`. Per-device setup:
+[tools/pw/README.md](tools/pw/README.md).
 
 ```bash
-printf %s '<password>' | pw set <account> "<note: what it is, date>"   # store or replace
+printf '%s\n' '<password>' | pw set <account> "<note: what it is, date>"   # store or replace
 pw get <account>          # to Almir's clipboard, cleared after 45 s (--print only when Almir asks to see it)
 pw list                   # accounts only, never the passwords
 ```
 
-- Never send Almir to a password manager, a paid account or a new app to sort this out. Never make him repeat a
-  password he already gave: `pw get` first.
+- Never send Almir to another password manager, a paid account or a new app to sort this out. Never make him repeat
+  a password he already gave: `pw get` first.
+- Never echo a password back in chat: the transcript is plain text on disk. Clipboard or `pw` only.
 - Claude still does not type passwords into sign-in pages or approve passkeys: that stays Almir's one click or one
   Touch ID. Everything around it (resets in the admin console, aliases, tokens, storing, looking up) Claude does itself.
 - Prefer passkeys (Touch ID) over passwords wherever the account allows it; Claude sets them up and Almir only touches.

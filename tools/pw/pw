@@ -1,26 +1,204 @@
-#!/usr/bin/env bash
-# pw — Almir's passwords in the macOS login Keychain (encrypted by macOS, unlocked by the Mac login). Free, no extra app.
-# Every entry: service "pw:<account>", label "<account>", optional note in the comment.
-#   pw set  <account> [note]   reads the password from stdin or asks for it (never as an argument: no shell history)
-#   pw get  <account>          copies the password to the clipboard (clears it after 45 s); --print to print
-#   pw list                    every stored account with its note, never the passwords
-# Also lists the older "google-workspace-…" entries from 2026-12-10.
-set -euo pipefail
-cmd="${1:-}"; acct="${2:-}"
-case "$cmd" in
-  set)
-    [[ -n "$acct" ]] || { echo "usage: pw set <account> [note]" >&2; exit 2; }
-    if [[ -t 0 ]]; then read -rs -p "password for $acct: " pass; echo; else IFS= read -r pass; fi
-    [[ -n "$pass" ]] || { echo "empty password" >&2; exit 1; }
-    security add-generic-password -U -a "$acct" -s "pw:$acct" -l "$acct" -j "${3:-}" -w "$pass"
-    echo "stored: $acct" ;;
-  get)
-    [[ -n "$acct" ]] || { echo "usage: pw get <account> [--print]" >&2; exit 2; }
-    pass="$(security find-generic-password -s "pw:$acct" -w 2>/dev/null || security find-generic-password -s "google-workspace-$acct" -w)"
-    if [[ "${3:-}" == "--print" ]]; then echo "$pass"; else
-      printf %s "$pass" | pbcopy; echo "copied $acct to the clipboard (cleared in 45 s)"
-      ( sleep 45; [[ "$(pbpaste)" == "$pass" ]] && printf '' | pbcopy ) >/dev/null 2>&1 & fi ;;
-  list)
-    security dump-keychain 2>/dev/null | awk -F'"' '/"svce"<blob>=/{s=$4} /"acct"<blob>=/{a=$4} /"icmt"<blob>=/{c=$4} /^keychain:/{if(s ~ /^(pw:|google-workspace-)/) print a (c?"  — "c:""); s=a=c=""} END{if(s ~ /^(pw:|google-workspace-)/) print a (c?"  — "c:"")}' | sort -u ;;
-  *) sed -n 2,8p "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
-esac
+#!/usr/bin/env python3
+"""pw — Almir's passwords in Bitwarden (vault.bitwarden.eu, account kazazic@gmail.com). Mac, Windows, Linux.
+
+  pw set  <account> [note]   reads the password from stdin or asks for it (never as an argument: no shell history)
+  pw get  <account>          copies the password to the clipboard (cleared after 45 s); --print to print
+  pw list                    every stored account with its note, never the passwords
+
+Every entry is a Bitwarden login item: name = account, username = account, note = what it is.
+Only the master password lives outside Bitwarden, as account "bitwarden-master": in the macOS login Keychain,
+elsewhere in the OS keyring (Windows Credential Manager, Linux Secret Service) via Python `keyring`.
+Needs the Bitwarden CLI `bw`, logged in once: bw config server https://vault.bitwarden.eu; bw login.
+"""
+import base64
+import getpass
+import hashlib
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+
+MASTER = "bitwarden-master"
+CLEAR_AFTER_S = 45
+IS_MAC = platform.system() == "Darwin"
+IS_WINDOWS = platform.system() == "Windows"
+
+
+def die(message):
+    sys.exit(f"pw: {message}")
+
+
+def password_from_text(text):
+    password = text[:-1] if text.endswith("\n") else text
+    password = password[:-1] if password.endswith("\r") else password
+    if not password:
+        die("empty password")
+    return password
+
+
+def read_password(account):
+    if sys.stdin.isatty():
+        return password_from_text(getpass.getpass(f"password for {account}: "))
+    return password_from_text(sys.stdin.read())
+
+
+# --- master password: OS keystore ------------------------------------------------------------------------------
+
+def master_get():
+    if IS_MAC:
+        return run(["security", "find-generic-password", "-s", f"pw:{MASTER}", "-w"]).rstrip("\n")
+    import keyring  # pip install keyring
+    password = keyring.get_password("pw", MASTER)
+    if password is None:
+        die(f"no {MASTER} in the OS keyring: run  pw set {MASTER}")
+    return password
+
+
+def master_set(password, note):
+    if IS_MAC:
+        run(["security", "add-generic-password", "-U", "-a", MASTER, "-s", f"pw:{MASTER}", "-l", MASTER,
+             "-j", note, "-w", password])
+        return
+    import keyring  # pip install keyring
+    keyring.set_password("pw", MASTER, password)
+
+
+# --- Bitwarden CLI ---------------------------------------------------------------------------------------------
+
+def run(cmd, env=None, stdin=None):
+    done = subprocess.run(cmd, capture_output=True, text=True, env=env, input=stdin)
+    if done.returncode != 0:
+        die(f"{cmd[0]} {cmd[1]} failed: {done.stderr.strip() or done.stdout.strip()}")
+    return done.stdout
+
+
+def bw(*args, session=None):
+    env = dict(os.environ)
+    if session:
+        env["BW_SESSION"] = session
+    return run([shutil.which("bw") or die("Bitwarden CLI `bw` not found"), *args, "--nointeraction"], env=env)
+
+
+def unlock():
+    status = json.loads(bw("status"))["status"]
+    if status == "unauthenticated":
+        die("bw is not logged in: run  bw config server https://vault.bitwarden.eu && bw login")
+    os.environ["PW_MASTER"] = master_get()
+    session = bw("unlock", "--passwordenv", "PW_MASTER", "--raw").strip()
+    del os.environ["PW_MASTER"]
+    bw("sync", session=session)
+    return session
+
+
+def find_item(items, account):
+    matches = [i for i in items if i["name"] == account]
+    if len(matches) > 1:
+        die(f"{len(matches)} Bitwarden items are named {account}: merge them in the vault first")
+    return matches[0] if matches else None
+
+
+def lookup(session, account):
+    return find_item(json.loads(bw("list", "items", "--search", account, session=session)), account)
+
+
+def new_item(account, password, note):
+    return {"type": 1, "name": account, "notes": note or None,
+            "login": {"username": account, "password": password, "uris": []}}
+
+
+def update_item(item, password, note):
+    item["login"]["password"] = password
+    if note:
+        item["notes"] = note
+    return item
+
+
+def encoded(item):
+    return base64.b64encode(json.dumps(item).encode()).decode()
+
+
+# --- clipboard -------------------------------------------------------------------------------------------------
+
+def clipboard_cmds():
+    if IS_MAC:
+        return ["pbcopy"], ["pbpaste"]
+    if IS_WINDOWS:
+        return ["clip"], ["powershell", "-NoProfile", "-Command", "Get-Clipboard"]
+    if os.environ.get("WAYLAND_DISPLAY"):
+        return ["wl-copy"], ["wl-paste", "-n"]
+    return ["xclip", "-selection", "clipboard"], ["xclip", "-selection", "clipboard", "-o"]
+
+
+def copy_to_clipboard(text):
+    run(clipboard_cmds()[0], stdin=text)
+
+
+def clear_clipboard_later(text):
+    digest = hashlib.sha256(text.encode()).hexdigest()
+    flags = {"creationflags": 0x00000008} if IS_WINDOWS else {"start_new_session": True}  # DETACHED_PROCESS
+    subprocess.Popen([sys.executable, __file__, "_clear", digest], stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, **flags)
+
+
+def clear_if_unchanged(digest):
+    import time
+    time.sleep(CLEAR_AFTER_S)
+    current = run(clipboard_cmds()[1]).rstrip("\r\n")
+    if hashlib.sha256(current.encode()).hexdigest() == digest:
+        copy_to_clipboard("")
+
+
+# --- commands --------------------------------------------------------------------------------------------------
+
+def cmd_set(account, note):
+    password = read_password(account)
+    if account == MASTER:
+        master_set(password, note)
+        return print(f"stored: {account} (OS keystore)")
+    session = unlock()
+    item = lookup(session, account)
+    if item:
+        bw("edit", "item", item["id"], encoded(update_item(item, password, note)), session=session)
+    else:
+        bw("create", "item", encoded(new_item(account, password, note)), session=session)
+    print(f"stored: {account}")
+
+
+def cmd_get(account, show):
+    if account == MASTER:
+        password = master_get()
+    else:
+        item = lookup(unlock(), account) or die(f"no entry named {account} (pw list)")
+        password = item["login"]["password"]
+    if show:
+        return print(password)
+    copy_to_clipboard(password)
+    clear_clipboard_later(password)
+    print(f"copied {account} to the clipboard (cleared in {CLEAR_AFTER_S} s)")
+
+
+def cmd_list():
+    items = json.loads(bw("list", "items", session=unlock()))
+    print(f"{MASTER}  — Bitwarden master password (OS keystore)")
+    for item in sorted(items, key=lambda i: i["name"].lower()):
+        print(item["name"] + (f"  — {item['notes']}" if item.get("notes") else ""))
+
+
+def main(argv):
+    cmd, rest = (argv[0] if argv else ""), argv[1:]
+    if cmd == "_clear":
+        return clear_if_unchanged(rest[0])
+    if cmd == "list":
+        return cmd_list()
+    if cmd in ("set", "get") and rest:
+        if cmd == "set":
+            return cmd_set(rest[0], rest[1] if len(rest) > 1 else "")
+        return cmd_get(rest[0], "--print" in rest[1:])
+    print(__doc__.strip(), file=sys.stderr)
+    sys.exit(2)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
