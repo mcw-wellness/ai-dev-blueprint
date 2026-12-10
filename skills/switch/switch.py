@@ -115,7 +115,7 @@ def request(target):
 
 def resume(req_file):
     req = take_request(Path(req_file))
-    prepare_resume(Path.home(), req["target"], req["sid"])  # copies the transcript into the target
+    prepare_resume(Path.home(), req["target"], req["sid"], move=True)  # Claude has ended: move the chat over
     set_active(Path.home(), req["target"])
     os.chdir(req["cwd"])
     cmd, env = resume_exec(Path.home(), req["target"], req["sid"], os.environ)
