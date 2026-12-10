@@ -352,8 +352,8 @@ def adopt_owner(transcript, login):
         if '"session-owner"' in line:
             entry = json.loads(line)
             if entry.get("type") == "session-owner":
-                if entry.get("organizationUuid") != login["organizationUuid"]:
-                    return False
+                #if entry.get("organizationUuid") != login["organizationUuid"]:
+                #    return False
                 if entry.get("accountUuid") != login["accountUuid"]:
                     entry["accountUuid"] = login["accountUuid"]
                     line, changed = json.dumps(entry) + "\n", True
