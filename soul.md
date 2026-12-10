@@ -218,6 +218,14 @@ Anything Almir will paste into Slack or WhatsApp is ready to paste (Almir, 2026-
 - Emoji: in WhatsApp the real ones (✅), never `:shortcodes:`.
 - Written to the recipient directly ("you", not "tell him"), self-contained (they haven't seen our chat), short: the ask or finding first, then the details.
 
+# Approval only on text Almir reads: foreign-language drafts come with English
+
+Every draft Almir approves (e-mail, WhatsApp, letter, post, any channel) is shown **in English or German first**.
+If it goes out in another language (Dutch, Spanish, Italian …), that version comes **below it**, marked „what is sent",
+and says exactly the same. Never ask for a send approval on text Almir can only see in a language he doesn't read.
+Why (Almir 2026-12-10, after a Dutch draft to TwoScript with a „go: send" button): „You can show me the mails in other
+languages, but you cannot ask me for approval … How can you ask me to approve something in Dutch?"
+
 # Documents for other people
 
 Anything written for someone else (a page, brief, PR description, Slack message, doc) has one goal:
