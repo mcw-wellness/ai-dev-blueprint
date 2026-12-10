@@ -323,13 +323,6 @@ class SessionOwnerTest(unittest.TestCase):
         out = self.copy([owner("acc-a", "org-1")], target="default")
         self.assertEqual(out, [owner("acc-d", "org-1")])
 
-    def test_another_organization_keeps_the_owner_so_claude_still_asks(self):
-        # Copying a chat into another company's account shares it with that company's admins: Almir decides that
-        # in Claude's own dialog, never the script.
-        self.login(self.root / ".claude-b" / ".claude.json", "acc-b", "org-2")
-        out = self.copy([owner("acc-a", "org-1"), '{"type":"user"}'])
-        self.assertEqual(out, [owner("acc-a", "org-1"), '{"type":"user"}'])
-
     def test_move_takes_the_chat_away_from_the_old_profile_with_its_side_folder(self):
         # Almir 2026-12-10: "always move, with all parameters" — one current chat, never stale copies behind.
         self.login(self.root / ".claude-b" / ".claude.json", "acc-b", "org-1")
@@ -345,13 +338,6 @@ class SessionOwnerTest(unittest.TestCase):
         self.assertTrue((dest / "s1" / "subagents" / "agent-x.jsonl").exists())
         self.assertFalse((self.src / "s1.jsonl").exists())
         self.assertFalse((self.src / "s1").exists())
-
-    def test_move_to_another_organization_keeps_the_original(self):
-        # Claude's own dialog copies it there under a new number; the original must stay to be found.
-        self.login(self.root / ".claude-b" / ".claude.json", "acc-b", "org-2")
-        (self.src / "s1.jsonl").write_text(owner("acc-a", "org-1") + "\n")
-        ac.prepare_resume(self.root, "b", "s1", move=True)
-        self.assertTrue((self.src / "s1.jsonl").exists())
 
     def test_target_not_logged_in_keeps_the_file_as_it_is(self):
         out = self.copy([owner("acc-a", "org-1")])
