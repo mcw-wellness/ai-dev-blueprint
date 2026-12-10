@@ -11,7 +11,7 @@ const run = (script: string, ...args: string[]) =>
   ['/bin/sh', '-c', `exec python3 "$HOME/.claude/skills/${script}" "$@"`, 'sh', ...args]
 
 // The 5-hour use of this profile in the status line, and from 90% a red button above the prompt that switches to
-// the freshest profile of the same company (Almir 2026-12-10: "at 90% it should be a red button with percentage in
+// the freshest profile (Almir 2026-12-10: "at 90% it should be a red button with percentage in
 // red and click should switch to the freshest one").
 const RED_AT = 90
 const EVERY_MS = 2 * 60_000
@@ -66,7 +66,7 @@ export const register: Register = (on) => {
       return (
         <Box>
           <Text color="red" bold>5h {pct} used on {h.profile}</Text>
-          <Text dimColor> · no fresher profile in this company</Text>
+          <Text dimColor> · no fresher profile</Text>
         </Box>
       )
     }

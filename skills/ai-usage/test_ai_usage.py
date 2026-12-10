@@ -25,10 +25,10 @@ def row(profile, session, org="o1", account=None):
 class SwitchHint(unittest.TestCase):
     """Almir 2026-12-10: the current profile's 5-hour %, and from 90% one press to the freshest profile."""
 
-    def test_freshest_profile_of_the_same_organization(self):
+    def test_freshest_profile_of_any_company(self):
         rows = [row("eventus2", 92), row("eventus", 7), row("tcp", 2, org="o2")]
         self.assertEqual(au.switch_hint(rows, "eventus2"),
-                         {"profile": "eventus2", "session": 92, "switch_to": "eventus", "switch_session": 7})
+                         {"profile": "eventus2", "session": 92, "switch_to": "tcp", "switch_session": 2})
 
     def test_a_profile_on_the_same_account_is_no_way_out(self):
         # default and eventus2 are both akazazic@: they share one 5-hour limit.

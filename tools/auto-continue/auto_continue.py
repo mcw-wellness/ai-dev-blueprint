@@ -341,9 +341,8 @@ def login_of(home, target):
 
 def adopt_owner(transcript, login):
     """Claude Code asks „This session belongs to another account" when the chat file's `session-owner` lines name
-    another account. Inside the same organization the copy simply becomes the target's (what the dialog's „Copy …
-    and continue" does too). Another organization is left alone: copying a chat there shares it with that company's
-    admins, so Claude's own dialog asks Almir (2026-12-10)."""
+    another account. The moved chat simply becomes the target's, whatever company (Almir 2026-12-10: they all
+    belong together)."""
     if login is None:
         return False
     lines = transcript.read_text().splitlines(keepends=True)
@@ -352,8 +351,6 @@ def adopt_owner(transcript, login):
         if '"session-owner"' in line:
             entry = json.loads(line)
             if entry.get("type") == "session-owner":
-                #if entry.get("organizationUuid") != login["organizationUuid"]:
-                #    return False
                 if entry.get("accountUuid") != login["accountUuid"]:
                     entry["accountUuid"] = login["accountUuid"]
                     line, changed = json.dumps(entry) + "\n", True
@@ -368,8 +365,7 @@ def prepare_resume(home, target, sid, move=False):
     the command that opens it there. Same chat number, name and colour (they live in the file).
 
     move=True (a /switch, Claude already ended): the old profile keeps nothing, so there is one current chat
-    (Almir 2026-12-10: "always move, with all parameters"). Only when the target belongs to the same organization;
-    for another one Claude's own dialog copies the chat under a new number, so the original stays where it is."""
+    (Almir 2026-12-10: "always move, with all parameters"), to any profile."""
     target_dir = home / (".claude" if target == "default" else f".claude-{target}")
     if not target_dir.is_dir():
         raise SystemExit(f"no profile {target_dir}")

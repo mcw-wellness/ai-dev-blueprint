@@ -123,13 +123,13 @@ def weekly_line(readings) -> str:
 
 def switch_hint(rows, current):
     """rows: [{profile, org, account, session (5-hour % or None)}] → the current profile's 5-hour % and the freshest
-    profile to /switch to: same organization (another company's account would see the chat), another account (two
-    profiles on one account share one limit), readable, and fresher than the current one."""
+    profile to /switch to: any company (Almir 2026-12-10: they all belong together), another account (two profiles
+    on one account share one limit), readable, and fresher than the current one."""
     me = next((r for r in rows if r["profile"] == current), None)
     hint = {"profile": current, "session": me["session"] if me else None, "switch_to": None, "switch_session": None}
     if me is None:
         return hint
-    options = [r for r in rows if r["org"] == me["org"] and r["account"] != me["account"]
+    options = [r for r in rows if r["account"] != me["account"]
                and r["session"] is not None and (me["session"] is None or r["session"] < me["session"])]
     if options:
         best = min(options, key=lambda r: r["session"])
