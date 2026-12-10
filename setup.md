@@ -66,31 +66,41 @@ Perplexity (`perplexity-ask`) was removed 2026-07-02 — Gemini grounded search 
 
 Gemini is **not** an MCP. It's the `/gemini` skill (CLI-based) — see [tool-usage.md](tool-usage.md). This is the web-research tool, and it's a **required** link in the chain (CLI-only; no MCP). If an old `~/.claude/settings.json` still carries a `mcpServers.gemini` (or `perplexity-ask`) block, remove it — those are stale.
 
-## Google Drive (all profiles)
+## Google Workspace: mail, Drive, Calendar, Search Console (all profiles)
 
-Claude talks to Google Drive through a CLI, not an MCP (Almir, 2026-11-22):
-`~/Documents/GitHub/kaza/vending-id-austria/apps/cli/drive_cli.py` (docs: that repo's `docs/email-access.md`, section
-„Google Drive"). It uploads a local file and prints the link; Markdown and Word become Google Docs. Scope `drive.file`:
-it sees only files it created. Sharing a file stays manual in Drive — Almir decides who sees it.
+Every account in the software-advantage.com Workspace (its domains spaetitogo.at, own-words.pro, practice-vault.com …)
+goes through **one service account with domain-wide delegation**, no per-mailbox logins (Almir 2026-12-10: „make them
+both running forever", after hello@'s token was revoked by a passkey change and the PMS mail poller went down).
+
+- Service account `claude-mail@careful-isotope-512007-b8.iam.gserviceaccount.com`, client ID `114774066277113882597`.
+- Key: `~/.config/spaetitogo-mail/service-account-claude-mail.json` (chmod 600, never in git, never printed). It opens
+  **every** Workspace mailbox; if it leaks, delete the key in Google Cloud → IAM → Service accounts.
+- Delegated scopes (Admin console → Security → API controls → Domain-wide delegation): `gmail.modify`, `gmail.send`,
+  `gmail.readonly`, `drive.file`, `webmasters.readonly`, `calendar`. A new scope is added there first.
+- Credentials in code: `service_account.Credentials.from_service_account_file(KEY, scopes=[…], subject="<address>")`.
+  Docs: `vending-id-austria/docs/email-access.md`.
+
+| Need | Tool |
+|---|---|
+| Mail of any Workspace address (read + send; send only with Almir's yes) | `vending-id-austria/apps/cli/gmail_cli.py --mailbox <address>` |
+| Drive upload (Markdown/Word → Google Doc, prints the link; sharing stays manual) | `vending-id-austria/apps/cli/drive_cli.py --account <address> upload <file>` |
+| Search Console, calendars, events, read-only mail of almir@ | `kaza/marketing/tool/scripts/google_admin.py` (`mail`, `sites`, `calendars`, `events`) |
+| PMS booking-mail poller (server) | `vendid-pms` app settings `GMAIL_SERVICE_ACCOUNT_JSON`, `GMAIL_MAILBOX` |
 
 ```bash
-PY=~/.config/spaetitogo-mail/venv/bin/python; CLI=~/Documents/GitHub/kaza/vending-id-austria/apps/cli/drive_cli.py
-$PY $CLI --account almir@software-advantage.com login                          # once per account: browser → Allow
-$PY $CLI --account almir@software-advantage.com upload plan.md --name "Titel"  # → https://docs.google.com/…
+PY=~/.config/spaetitogo-mail/venv/bin/python; V=~/Documents/GitHub/kaza/vending-id-austria/apps/cli
+$PY $V/gmail_cli.py --mailbox hello@spaetitogo.at inbox --n 10
+$PY $V/drive_cli.py --account almir@software-advantage.com upload plan.md --name "Titel"
 ```
 
-| Account | Status |
-|---|---|
-| `almir@software-advantage.com` | ✅ works (token in `~/.config/spaetitogo-mail/`, created 2026-11-22) |
-| `kazazic@gmail.com` (Almir's private Drive) | ⚠️ blocked: the OAuth app „Claude Mail Access" (Cloud project `careful-isotope-512007-b8`, org software-advantage.com) is **Internal** → `Error 403: org_internal`. To enable: Google Auth Platform → Audience → External, add `kazazic@gmail.com` as test user (needs Almir's password re-check in the console) |
+### kazazic@gmail.com (private, not in the Workspace)
 
-## Gmail: which inbox, which way (Almir, 2026-11-27: „I want you to know how to read my Gmail")
-
-| Mailbox | How Claude reads it |
-|---|---|
-| `hello@spaetitogo.at`, `hello@own-words.pro` | Gmail API, `vending-id-austria/apps/cli/gmail_cli.py` (read + send; send only with Almir's yes) |
-| `almir@software-advantage.com` | Gmail API read-only, token `~/.config/spaetitogo-mail/token-almir@software-advantage.com-readonly.json` (`marketing/accounts/google-admin.md`) |
-| **`kazazic@gmail.com`** (private) | **IMAP with the Gmail app password**, read-only (`readonly=True`, `BODY.PEEK`). How-to and code: `kaza/documents/-zebra-holding/HOW-TO-ACCESS-GMAIL.md`; credential `GMAIL_USER` / `GMAIL_APP_PASSWORD` in `mcw-wellness/MCW-Practice-Management-Software/.env` (never print it). Search with Gmail's own query language: `M.uid("SEARCH", "X-GM-RAW", '"newer_than:2d from:x@y.com"')` — the whole query in double quotes, or imaplib answers `BAD Could not parse command`. Fallback: Almir's Chrome is signed in as `u/0` (`https://mail.google.com/mail/u/0/#search/<query>` + `get_page_text`). The Gmail API route is blocked (OAuth app Internal, see the Drive table). Almir 2026-11-27: „it is using always Kazazic Gmail command from [documents]" |
+**IMAP with the Gmail app password** `claude-imap-2026-12` (created 2026-12-10), read-only (`readonly=True`,
+`BODY.PEEK`). Password: `pw get kazazic@gmail.com-imap`; also `GMAIL_APP_PASSWORD` in
+`mcw-wellness/MCW-Practice-Management-Software/.env` and Key Vault `kv-pvlt-shared-prod` secret `gmail-app-password`
+(the Practice Vault back-offices send mail with it; changing it means updating the vault and restarting them). How-to:
+`kaza/documents/-zebra-holding/HOW-TO-ACCESS-GMAIL.md`. Search: `M.uid("SEARCH", "X-GM-RAW", '"newer_than:2d from:x@y.com"')`
+— the whole query in double quotes. Drive and Calendar of this account: through Chrome (`u/0`), no API route.
 
 Why not an MCP: the claude.ai Google Drive / Google Docs connectors need an org owner's approval in the Eventus
 claude.ai org (card shows only „Request"); a local Drive MCP would hit the same Internal-app block as the CLI.
