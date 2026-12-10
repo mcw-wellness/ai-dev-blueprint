@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# pw — Almir's passwords in the macOS login Keychain (encrypted by macOS, unlocked by the Mac login). Free, no extra app.
+# Every entry: service "pw:<account>", label "<account>", optional note in the comment.
+#   pw set  <account> [note]   reads the password from stdin or asks for it (never as an argument: no shell history)
+#   pw get  <account>          copies the password to the clipboard (clears it after 45 s); --print to print
+#   pw list                    every stored account with its note, never the passwords
+# Also lists the older "google-workspace-…" entries from 2026-12-10.
+set -euo pipefail
+cmd="${1:-}"; acct="${2:-}"
+case "$cmd" in
+  set)
+    [[ -n "$acct" ]] || { echo "usage: pw set <account> [note]" >&2; exit 2; }
+    if [[ -t 0 ]]; then read -rs -p "password for $acct: " pass; echo; else IFS= read -r pass; fi
+    [[ -n "$pass" ]] || { echo "empty password" >&2; exit 1; }
+    security add-generic-password -U -a "$acct" -s "pw:$acct" -l "$acct" -j "${3:-}" -w "$pass"
+    echo "stored: $acct" ;;
+  get)
+    [[ -n "$acct" ]] || { echo "usage: pw get <account> [--print]" >&2; exit 2; }
+    pass="$(security find-generic-password -s "pw:$acct" -w 2>/dev/null || security find-generic-password -s "google-workspace-$acct" -w)"
+    if [[ "${3:-}" == "--print" ]]; then echo "$pass"; else
+      printf %s "$pass" | pbcopy; echo "copied $acct to the clipboard (cleared in 45 s)"
+      ( sleep 45; [[ "$(pbpaste)" == "$pass" ]] && printf '' | pbcopy ) >/dev/null 2>&1 & fi ;;
+  list)
+    security dump-keychain 2>/dev/null | awk -F'"' '/"svce"<blob>=/{s=$4} /"acct"<blob>=/{a=$4} /"icmt"<blob>=/{c=$4} /^keychain:/{if(s ~ /^(pw:|google-workspace-)/) print a (c?"  — "c:""); s=a=c=""} END{if(s ~ /^(pw:|google-workspace-)/) print a (c?"  — "c:"")}' | sort -u ;;
+  *) sed -n 2,8p "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
