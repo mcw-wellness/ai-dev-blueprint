@@ -1,0 +1,5 @@
+{
+  "name": "switch-local",
+  "owner": { "name": "Almir Kazazic" },
+  "plugins": [{ "name": "switch-local", "source": "./" }]
+}

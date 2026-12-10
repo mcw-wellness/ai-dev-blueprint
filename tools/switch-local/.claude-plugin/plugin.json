@@ -1,0 +1,1 @@
+{ "name": "switch-local", "version": "0.1.0", "description": "/switch <profile> runs switch.py locally, with no model call, so it works when the usage limit is reached" }
