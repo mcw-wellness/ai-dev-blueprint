@@ -16,6 +16,9 @@ class Fake:
         self.builds = list(builds)  # (pid, rss_kb, name)
         self.now = 1000.0
         self.killed = []
+        self.waiting = set()
+        self.young = set()
+        self.gone = set()  # pids that end between the listing and the kill
         self.lines = []
         self.dir = Path(tempfile.mkdtemp())
 
@@ -26,6 +29,8 @@ class Fake:
             memory=self.memory,
             alive=lambda pid: pid in self.alive,
             builds=lambda: [b for b in self.builds if b[0] not in self.killed],
+            waiting=lambda: set(self.waiting),
+            young=lambda: set(self.young),
             kill=self.kill,
             sleep=self.sleep,
             clock=lambda: self.now,
@@ -40,8 +45,11 @@ class Fake:
         return self.readings.pop(0) if len(self.readings) > 1 else self.readings[0]
 
     def kill(self, pid):
+        if pid in self.gone:
+            return False
         self.killed.append(pid)
         self.alive.discard(pid)
+        return True
 
     def sleep(self, s):
         self.now += s
@@ -116,6 +124,23 @@ class Acquire(unittest.TestCase):
         self.assertFalse(mg.take(e, 8, "b"))
 
 
+    def test_an_unreadable_slot_file_is_removed_and_logged(self):
+        f = Fake([(60, 1)], alive={7})
+        e = f.env()
+        e.slot.write_text("")
+        self.assertEqual(mg.acquire(e, 7, "kiosk"), 0)
+        self.assertIn("unreadable", e.log.read_text())
+
+    def test_a_late_starter_cannot_remove_a_fresh_holder(self):
+        # B took over from a dead holder; A, which saw the same dead holder, must now see B and wait.
+        f = Fake([(60, 1)], alive={7, 8})
+        e = f.env()
+        e.slot.write_text(json.dumps({"pid": 99, "label": "gone", "since": 990}))
+        self.assertTrue(mg.take(e, 8, "b"))
+        self.assertFalse(mg.take(e, 7, "a"))
+        self.assertEqual(json.loads(e.slot.read_text())["pid"], 8)
+
+
 class Release(unittest.TestCase):
     def test_release_frees_only_the_holders_slot(self):
         f = Fake([(60, 1)], alive={7, 8})
@@ -139,13 +164,52 @@ class Watch(unittest.TestCase):
         mg.watch_step(f.env(), mg.WatchState())
         self.assertEqual(f.killed, [])
 
-    def test_warning_kills_the_builds_that_do_not_hold_the_slot(self):
+    def test_warning_kills_idle_gradle_but_not_the_holder_or_its_compiler(self):
         f = Fake([(60, 1), (8, 2)], alive={7, 8, 9}, builds=self.builds)
         e = f.env()
         mg.acquire(e, 7, "kiosk")
         mg.watch_step(e, mg.WatchState())
-        self.assertEqual(sorted(f.killed), [8, 9])
+        self.assertEqual(f.killed, [8])  # 9 is a Kotlin compiler that may belong to the running build
         self.assertIn("warning", e.log.read_text())
+
+    def test_warning_without_a_holder_kills_kotlin_too(self):
+        f = Fake([(8, 2)], alive={7, 8, 9}, builds=self.builds)
+        mg.watch_step(f.env(), mg.WatchState())
+        self.assertEqual(sorted(f.killed), [7, 8, 9])
+
+    def test_warning_spares_a_build_that_waits_at_the_gate(self):
+        f = Fake([(60, 1), (8, 2)], alive={7, 8, 9}, builds=self.builds)
+        f.waiting = {8}
+        e = f.env()
+        mg.acquire(e, 7, "kiosk")
+        mg.watch_step(e, mg.WatchState())
+        self.assertEqual(f.killed, [])
+
+    def test_warning_spares_a_build_process_that_just_started(self):
+        # It has not reached the gate yet; the gate will hold it. At critical it goes like everything else.
+        f = Fake([(8, 2)], alive={8}, builds=self.builds[1:2])
+        f.young = {8}
+        e = f.env()
+        mg.watch_step(e, mg.WatchState())
+        self.assertEqual(f.killed, [])
+        f.readings = [(3, 4)]
+        mg.watch_step(e, mg.WatchState())
+        self.assertEqual(f.killed, [8])
+
+    def test_a_holder_that_is_not_a_listed_daemon_is_killed_before_its_slot_is_freed(self):
+        f = Fake([(60, 1), (3, 4)], alive={5, 8}, builds=self.builds[1:2])  # 5 runs with --no-daemon
+        e = f.env()
+        mg.acquire(e, 5, "no-daemon build")
+        mg.watch_step(e, mg.WatchState())
+        self.assertEqual(sorted(f.killed), [5, 8])
+        self.assertFalse(e.slot.exists())
+
+    def test_a_process_that_ended_by_itself_is_not_reported_as_killed(self):
+        f = Fake([(8, 2)], alive={8}, builds=self.builds[1:2])
+        f.gone = {8}
+        e = f.env()
+        mg.watch_step(e, mg.WatchState())
+        self.assertFalse(e.log.exists() and "killed" in e.log.read_text())
 
     def test_warning_that_stays_15_s_kills_the_holder_too(self):
         f = Fake([(60, 1), (8, 2)], alive={7, 8, 9}, builds=self.builds)
@@ -167,6 +231,19 @@ class Watch(unittest.TestCase):
         mg.acquire(e, 7, "kiosk")
         mg.watch_step(e, mg.WatchState())
         self.assertEqual(sorted(f.killed), [7, 8, 9])
+
+    def test_test_runners_are_killed_only_at_critical(self):
+        tests = [(21, 2_000_000, "vitest"), (22, 1_000_000, "vitest")]
+        f = Fake([(20, 2)], alive={21, 22}, builds=tests)
+        e, st = f.env(), mg.WatchState()
+        mg.watch_step(e, st)
+        f.sleep(60)
+        mg.watch_step(e, st)  # warning for a minute: test runners stay
+        self.assertEqual(f.killed, [])
+        f.readings = [(5, 4)]
+        mg.watch_step(e, st)
+        self.assertEqual(sorted(f.killed), [21, 22])
+        self.assertIn("test runner", e.log.read_text())
 
     def test_back_to_normal_resets_the_timer(self):
         f = Fake([(8, 2), (60, 1), (8, 2)], alive={7}, builds=self.builds[:1])
@@ -200,6 +277,32 @@ class Parse(unittest.TestCase):
             "  104   64000 /jbr/bin/java -Xmx64m -Dorg.gradle.appname=gradlew -jar gradle-wrapper.jar assemble\n"
         )
         self.assertEqual(mg.parse_builds(ps), [(101, 2048000, "GradleDaemon"), (102, 900000, "KotlinCompileDaemon")])
+
+    def test_java_in_a_path_with_a_space_is_found(self):
+        ps = "  7 300000 /Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/java -Xmx2g org.gradle.launcher.daemon.bootstrap.GradleDaemon 8.11.1\n"
+        self.assertEqual(mg.parse_builds(ps), [(7, 300000, "GradleDaemon")])
+
+    def test_a_program_that_only_mentions_the_name_is_not_a_build(self):
+        ps = (
+            "  201 90000 vim +/org.gradle.launcher.daemon.bootstrap.GradleDaemon build.log\n"
+            "  202 90000 grep -r org.gradle.launcher.daemon.bootstrap.GradleDaemon .\n"
+        )
+        self.assertEqual(mg.parse_builds(ps), [])
+
+    def test_vitest_test_runners_are_found(self):
+        ps = "  401 400000 node (vitest 6)\n  402 90000 node (vitest)\n  403 90000 node /x/node_modules/.bin/astro build\n"
+        self.assertEqual(mg.parse_builds(ps), [(401, 400000, "vitest"), (402, 90000, "vitest")])
+
+    def test_processes_younger_than_30_s_are_found(self):
+        ps = "  501 00:05 java\n  502 00:45 java\n  503 01:02:03 java\n  504 2-00:00:01 java\n  505 00:29 node\n"
+        self.assertEqual(mg.parse_young(ps), {501, 505})
+
+    def test_builds_waiting_at_the_gate_are_found(self):
+        ps = (
+            "  301 20000 /usr/bin/python3 /Users/x/bin/memguard acquire --pid 101 --label /repo assemble\n"
+            "  302 20000 /usr/bin/python3 /Users/x/bin/memguard watch\n"
+        )
+        self.assertEqual(mg.parse_waiting(ps), {101})
 
 
 if __name__ == "__main__":

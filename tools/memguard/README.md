@@ -9,7 +9,7 @@ Claude sessions at once, on a 24 GB machine. „The runners should check memory 
 | Part | Behaviour |
 |---|---|
 | **Gate** (before every Gradle build, any repo, any session) | A build starts only when (a) no other Gradle build holds the slot and (b) at least `MEMGUARD_MIN_FREE` % of memory is free (default 25 %, 6 GB of 24) and the Mac reports normal memory pressure. Otherwise it waits and prints why every 30 s. After `MEMGUARD_WAIT_S` (default 1800 s) it fails the build with a clear message. |
-| **Watcher** (always running, launchd) | Every 5 s it reads the Mac's memory pressure. At **warning** it kills every Gradle and Kotlin build process that does not hold the slot (the idle ones). If the pressure is still not normal 15 s later, or it is **critical**, it also kills the build that holds the slot. Every kill is written to `~/Library/Logs/memguard.log` and shown as a macOS notification. |
+| **Watcher** (always running, launchd) | Every 5 s it reads the Mac's memory pressure. At **warning** it kills this user's idle Gradle processes: not the build that holds the slot, not a build that waits at the gate or started less than 30 s ago (it has not reached the gate yet), and no Kotlin compiler while a build holds the slot (it may be that build's). If the pressure is still not normal 15 s later, or it is **critical**, it kills every Gradle and Kotlin build process including the one that holds the slot, and frees the slot. At **critical** it also kills this user's vitest test runners (`node (vitest …)`): on 12-13 at 15:51 two parallel browser test runs held 17 GB. Every kill is written to `~/Library/Logs/memguard.log` and shown as a macOS notification. |
 | **Idle builds go away** | `~/.gradle/gradle.properties` sets `org.gradle.daemon.idletimeout=120000`: a Gradle process exits 2 minutes after its last build instead of 3 hours. |
 
 CPU is not checked: a busy CPU slows the Mac but does not restart it, and one build at a time already caps it.
@@ -23,6 +23,16 @@ CPU is not checked: a busy CPU slows the Mac but does not restart it, and one bu
   `launchctl bootout gui/$UID/com.almir.memguard`.
 - Memory is read from `kern.memorystatus_level` (free %) and `kern.memorystatus_vm_pressure_level`
   (1 normal, 2 warning, 4 critical). macOS only.
+
+## Known limits
+
+- **A Gradle task that starts another Gradle build** (`./gradlew` inside a task) waits for its own parent and fails
+  after `MEMGUARD_WAIT_S`. Start the inner build with `MEMGUARD_OFF=1`.
+- **Configuration cache** (`org.gradle.configuration-cache=true`): Gradle refuses the hook's process call and its
+  build-finished callback. No repo on this Mac had it on (2026-12-13); a repo that turns it on needs another hook.
+- **Another Gradle user home** (`GRADLE_USER_HOME`, an Android Studio setting) does not load the hook or the idle
+  timeout. The watcher still sees and kills those builds.
+- A build killed by the watcher is not restarted.
 
 ## Commands
 

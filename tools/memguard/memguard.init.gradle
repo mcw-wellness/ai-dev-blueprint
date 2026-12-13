@@ -4,14 +4,16 @@ if (gradle.parent == null && System.getenv("MEMGUARD_OFF") != "1") {
     def guard = "${System.getProperty('user.home')}/bin/memguard"
     def pid = ProcessHandle.current().pid() as String
     def label = "${gradle.startParameter.currentDir} ${gradle.startParameter.taskNames.join(' ')}".trim()
-    def gate = [guard, "acquire", "--pid", pid, "--label", label].execute()
-    gate.consumeProcessOutput(System.out, System.err)
-    if (gate.waitFor() != 0) {
-        throw new GradleException("memguard did not let this build start (see the lines above; `memguard status` shows why)")
-    }
+    // Registered before the gate: whatever happens after the slot is taken, it is given back when the build ends.
+    // A release by a build that does not hold the slot changes nothing.
     gradle.buildFinished {
         def done = [guard, "release", "--pid", pid].execute()
         done.consumeProcessOutput(System.out, System.err)
         if (done.waitFor() != 0) throw new GradleException("memguard release failed")
+    }
+    def gate = [guard, "acquire", "--pid", pid, "--label", label].execute()
+    gate.consumeProcessOutput(System.out, System.err)
+    if (gate.waitFor() != 0) {
+        throw new GradleException("memguard did not let this build start (see the lines above; `memguard status` shows why)")
     }
 }

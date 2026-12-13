@@ -4,8 +4,11 @@
 Spec: README.md next to this file.
 """
 import argparse
+import contextlib
+import fcntl
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -17,6 +20,7 @@ from typing import Callable, Optional
 HOME = Path.home()
 NORMAL, WARNING, CRITICAL = 1, 2, 4
 PRESSURE = {NORMAL: "normal", WARNING: "warning", CRITICAL: "critical"}
+TEST_RUNNER = "node (vitest"  # the process title of a vitest main process and of each of its workers
 BUILD_MARKS = {
     "org.gradle.launcher.daemon.bootstrap.GradleDaemon": "GradleDaemon",
     "org.jetbrains.kotlin.daemon.KotlinCompileDaemon": "KotlinCompileDaemon",
@@ -42,31 +46,78 @@ def pid_alive(pid):
 
 
 def parse_builds(ps_text):
+    """(pid, rss_kb, name) of Gradle and Kotlin build JVMs: the program is java and the daemon class is an argument
+    of its own. A program that only mentions the class name (an editor, a grep) is not a build."""
     out = []
     for line in ps_text.splitlines():
         parts = line.split(None, 2)
         if len(parts) < 3:
             continue
+        if parts[2].startswith(TEST_RUNNER):
+            out.append((int(parts[0]), int(parts[1]), "vitest"))
+            continue
+        program = parts[2].split(" -", 1)[0]
+        if program != "java" and not program.endswith("/java"):
+            continue
+        words = parts[2].split()
         for mark, name in BUILD_MARKS.items():
-            if mark in parts[2]:
+            if mark in words:
                 out.append((int(parts[0]), int(parts[1]), name))
     return out
 
 
+def parse_waiting(ps_text):
+    """Pids of builds that wait at the gate right now (they run `memguard acquire --pid N`)."""
+    return {int(m) for m in re.findall(r"memguard acquire --pid (\d+)", ps_text)}
+
+
+def parse_young(ps_text, limit_s=30):
+    """Pids that started less than limit_s ago, from `ps -o pid=,etime=` ([[dd-]hh:]mm:ss)."""
+    out = set()
+    for line in ps_text.splitlines():
+        parts = line.split()
+        if len(parts) < 2:
+            continue
+        days, _, clock = parts[1].rpartition("-")
+        nums = [int(x) for x in clock.split(":")]
+        secs = int(days or 0) * 86400 + sum(n * 60 ** i for i, n in enumerate(reversed(nums)))
+        if secs < limit_s:
+            out.add(int(parts[0]))
+    return out
+
+
+def list_young():
+    return parse_young(subprocess.run(["ps", "-xo", "pid=,etime="], check=True, capture_output=True, text=True).stdout)
+
+
+def own_processes():
+    # Without -a: this user's processes only. Another user's build is not ours to kill.
+    return subprocess.run(["ps", "-xo", "pid=,rss=,command="], check=True, capture_output=True, text=True).stdout
+
+
 def list_builds():
-    ps = subprocess.run(["ps", "-axo", "pid=,rss=,command="], check=True, capture_output=True, text=True).stdout
-    return parse_builds(ps)
+    return parse_builds(own_processes())
+
+
+def list_waiting():
+    return parse_waiting(own_processes())
 
 
 def kill_pid(pid):
+    """True when the kill was delivered, False when the process had already ended by itself."""
     try:
         os.kill(pid, signal.SIGKILL)
     except ProcessLookupError:
-        pass  # it ended between the listing and the kill, which is the outcome we wanted
+        return False
+    return True
 
 
 def notify_mac(text):
-    subprocess.run(["osascript", "-e", f'display notification {json.dumps(text)} with title "memguard"'], check=False)
+    r = subprocess.run(
+        ["osascript", "-e", f'display notification {json.dumps(text)} with title "memguard"'],
+        capture_output=True, text=True,
+    )
+    return None if r.returncode == 0 else (r.stderr.strip() or f"osascript exit {r.returncode}")
 
 
 def say_stderr(text):
@@ -91,6 +142,8 @@ class Env:
     memory: Callable = read_memory
     alive: Callable = pid_alive
     builds: Callable = list_builds
+    waiting: Callable = list_waiting
+    young: Callable = list_young
     kill: Callable = kill_pid
     sleep: Callable = time.sleep
     clock: Callable = time.time
@@ -105,11 +158,28 @@ def log(e, text):
         f.write(f"{stamp} {text}\n")
 
 
-def holder(e):
-    """The slot's content while it is held by a live, not stale build; else None (and a dead or stale file is removed)."""
+@contextlib.contextmanager
+def locked(e):
+    """One process at a time reads-and-changes the slot, so two builds cannot both take it."""
+    e.slot.parent.mkdir(parents=True, exist_ok=True)
+    with open(e.slot.parent / "lock", "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+def _holder(e):
+    """The slot's content while it is held by a live, not stale build; else None (and a dead, stale or unreadable
+    file is removed). Only inside locked(e); holder(e) is the locked form."""
     try:
-        h = json.loads(e.slot.read_text())
+        text = e.slot.read_text()
     except FileNotFoundError:
+        return None
+    try:
+        h = json.loads(text)
+        h["pid"], h["label"], h["since"]
+    except (ValueError, KeyError, TypeError):
+        log(e, f"unreadable slot file removed: {text[:80]!r}")
+        e.slot.unlink(missing_ok=True)
         return None
     if not e.alive(h["pid"]):
         e.slot.unlink(missing_ok=True)
@@ -122,22 +192,20 @@ def holder(e):
     return h
 
 
+def holder(e):
+    with locked(e):
+        return _holder(e)
+
+
 def take(e, pid, label):
-    h = holder(e)
-    if h and h["pid"] != pid:
-        return False
-    e.slot.parent.mkdir(parents=True, exist_ok=True)
-    body = json.dumps({"pid": pid, "label": label, "since": e.clock()})
-    if h:
-        e.slot.write_text(body)
+    with locked(e):
+        h = _holder(e)
+        if h and h["pid"] != pid:
+            return False
+        part = e.slot.with_suffix(".part")
+        part.write_text(json.dumps({"pid": pid, "label": label, "since": e.clock()}))
+        os.replace(part, e.slot)  # whole file or none: a reader never sees a half-written slot
         return True
-    try:
-        fd = os.open(e.slot, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
-    except FileExistsError:
-        return False  # another build took it between our check and our write
-    with os.fdopen(fd, "w") as f:
-        f.write(body)
-    return True
 
 
 def acquire(e, pid, label):
@@ -169,18 +237,27 @@ def acquire(e, pid, label):
 
 
 def release(e, pid):
-    try:
-        h = json.loads(e.slot.read_text())
-    except FileNotFoundError:
-        return
-    if h["pid"] == pid:
-        e.slot.unlink(missing_ok=True)
+    with locked(e):
+        h = _holder(e)
+        if h and h["pid"] == pid:
+            e.slot.unlink(missing_ok=True)
 
 
 @dataclass
 class WatchState:
     since: Optional[float] = None  # when the pressure left normal
     killed: set = field(default_factory=set)
+
+
+def end(e, pid, rss_kb, name, what, free, pressure):
+    if not e.kill(pid):
+        return  # it ended by itself between the listing and the kill
+    size = f", {rss_kb / 1048576:.1f} GB" if rss_kb else ""
+    text = f"memory pressure {PRESSURE.get(pressure, pressure)}, {free} % free: killed {what}, {name} pid {pid}{size}"
+    log(e, text)
+    failed = e.notify(text)
+    if failed:
+        log(e, f"the notification could not be shown: {failed}")
 
 
 def watch_step(e, st):
@@ -190,19 +267,27 @@ def watch_step(e, st):
         return
     if st.since is None:
         st.since = e.clock()
-    h = holder(e)
-    keep = h["pid"] if h else None
     everything = pressure >= CRITICAL or e.clock() - st.since >= e.grace_s
+    spared = e.waiting() | e.young()  # at the gate, or too new to have reached it
     for pid, rss_kb, name in e.builds():
-        if pid == keep and not everything:
+        h = holder(e)  # read again for every kill: a build admitted a moment ago must not be taken for idle
+        keep = h["pid"] if h else None
+        if name == "vitest":
+            if pressure >= CRITICAL:
+                end(e, pid, rss_kb, name, "a test runner", free, pressure)
             continue
-        e.kill(pid)
-        what = "the running build" if pid == keep else "an idle build process"
-        text = f"memory pressure {PRESSURE.get(pressure, pressure)}, {free} % free: killed {what}, {name} pid {pid}, {rss_kb / 1048576:.1f} GB"
-        log(e, text)
-        e.notify(text)
-    if everything and h:
-        release(e, h["pid"])
+        if not everything:
+            if pid == keep or pid in spared:
+                continue
+            if name == "KotlinCompileDaemon" and keep is not None:
+                continue  # it may be the running build's compiler; we cannot tell whose it is
+        end(e, pid, rss_kb, name, "the running build" if pid == keep else "an idle build process", free, pressure)
+    if everything:
+        h = holder(e)
+        if h:
+            if e.alive(h["pid"]):  # a build that runs outside a daemon (--no-daemon) is in no listing
+                end(e, h["pid"], 0, "Gradle", "the running build", free, pressure)
+            release(e, h["pid"])
 
 
 def watch(e):
