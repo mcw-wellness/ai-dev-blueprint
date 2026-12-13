@@ -81,7 +81,12 @@ def ask_once(key, ask, clock=time.time, file=USAGE_FILE, min_gap=MIN_GAP_S):
     at most once per 10 minutes, and its last response is stored there, a 429 or other error status too, so a
     refused account is left alone as well (Almir 2026-12-13, after the status band of every window ran into 429).
     ask() → (status, body); no answer at all (timeout, no network, not JSON) is stored as status 0, because the
-    server may have been asked. Returns the body of a 200; any other stored status raises."""
+    server may have been asked.
+
+    Returns (the last known numbers, mark). mark is None when they are the last response, and e.g. '429, from 10:08'
+    when a later ask was refused: the refusal is stored next to the numbers of 10:08, not over them, and every
+    caller shows the mark (Almir 2026-12-13: "they show last known information"). An account that never answered
+    raises."""
     file.parent.mkdir(parents=True, exist_ok=True)
     with open(file.with_suffix(".lock"), "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)  # whoever waits here reads what the first one stored
@@ -90,23 +95,22 @@ def ask_once(key, ask, clock=time.time, file=USAGE_FILE, min_gap=MIN_GAP_S):
         last = saved.get(key)
         if last is None or now - last["at"] >= min_gap:
             try:
-                status, body = ask()
-            except (OSError, ValueError) as e:  # stored and raised below like any refusal, not swallowed
-                status, body = 0, f"no answer: {type(e).__name__}: {e}"
-            last = saved[key] = {"at": now, "status": status, "body": body}
+                status, answer = ask()
+            except (OSError, ValueError) as e:  # stored, and shown as the mark or raised below: not swallowed
+                status, answer = 0, f"no answer: {type(e).__name__}: {e}"
+            last = {k: v for k, v in (last or {}).items() if k in ("good_at", "body")} | {"at": now, "status": status}
+            last |= {"good_at": now, "body": answer} if status == 200 else {"error": answer}
+            saved[key] = last
             tmp = file.with_suffix(".tmp")
             tmp.write_text(json.dumps(saved))
             tmp.replace(file)
-    if last["status"] != 200:
-        hhmm = lambda ts: datetime.fromtimestamp(ts).strftime("%H:%M")
-        raise ProfileError(f"HTTP {last['status']} for {key}: {last['body']} "
+    if last["status"] == 200:
+        return last["body"], None
+    hhmm = lambda ts: datetime.fromtimestamp(ts).strftime("%H:%M")
+    if "body" not in last:
+        raise ProfileError(f"HTTP {last['status']} for {key}: {last['error']} "
                            f"(asked {hhmm(last['at'])}, next ask from {hhmm(last['at'] + min_gap)})")
-    return last["body"]
-
-
-def jwt(token: str) -> dict:
-    p = token.split(".")[1]
-    return json.loads(base64.urlsafe_b64decode(p + "=" * (-len(p) % 4)))
+    return last["body"], f"{last['status'] or 'no answer'}, from {hhmm(last['good_at'])}"
 
 
 # ---------- Claude ----------
@@ -131,8 +135,9 @@ def oauth_account(d: Path) -> dict:
     return (json.loads(cfg.read_text()).get("oauthAccount") or {}) if cfg.exists() else {}
 
 
-def claude_usage(d: Path, o: dict) -> dict:
-    """Keyed by account: two profiles on one account share one limit, so also one ask."""
+def claude_usage(d: Path, o: dict):
+    """(usage, mark) as ask_once returns them. Keyed by account: two profiles on one account share one limit, so
+    also one ask."""
     key = "claude:" + (oauth_account(d).get("accountUuid") or d.name)
     return ask_once(key, lambda: http_get(
         "https://api.anthropic.com/api/oauth/usage",
@@ -140,35 +145,35 @@ def claude_usage(d: Path, o: dict) -> dict:
 
 
 def weekly_percent(d: Path):
-    """% of the account-wide weekly limit used, or None when the profile can't be read right now
-    (no login, or an access token that only the CLI itself may refresh)."""
+    """(% of the account-wide weekly limit used, mark). The % is None when the profile can't be read right now
+    (no login, or an access token that only the CLI itself may refresh); the mark is ask_once's."""
     o = keychain_oauth(d)
     if not o or not o.get("expiresAt") or o["expiresAt"] / 1000 < time.time():
-        return None
-    for lim in claude_usage(d, o).get("limits") or []:
-        if lim.get("kind") == "weekly_all":
-            return lim["percent"]
-    return None
+        return None, None
+    u, stale = claude_usage(d, o)
+    return next((lim["percent"] for lim in u.get("limits") or [] if lim.get("kind") == "weekly_all"), None), stale
 
 
 def weekly_line(readings) -> str:
-    """[(profile, percent | None)] → 'wk: vvs 42% · tcp 88% ⚠️ · almir ?'. Profiles without a login are
-    left out by the caller; None means logged in but unreadable now."""
+    """[(profile, percent | None, mark | None)] → 'wk: vvs 42% · tcp 88% ⚠️ (429, from 10:08) · almir ?'. Profiles
+    without a login are left out by the caller; None means logged in but unreadable now."""
     parts = []
-    for name, pct in readings:
+    for name, pct, stale in readings:
         if pct is None:
             parts.append(f"{name} ?")
         else:
-            parts.append(f"{name} {pct:.0f}%" + (" ⚠️" if pct >= 80 else ""))
+            parts.append(f"{name} {pct:.0f}%" + (" ⚠️" if pct >= 80 else "") + (f" ({stale})" if stale else ""))
     return "wk: " + " · ".join(parts) if parts else ""
 
 
 def switch_hint(rows, current):
-    """rows: [{profile, org, account, session (5-hour % or None)}] → the current profile's 5-hour % and the freshest
+    """rows: [{profile, org, account, session (5-hour % or None), stale (ask_once's mark)}] → the current profile's
+    5-hour % with its mark, and the freshest
     profile to /switch to: any company (Almir 2026-12-10: they all belong together), another account (two profiles
     on one account share one limit), readable, and fresher than the current one."""
     me = next((r for r in rows if r["profile"] == current), None)
-    hint = {"profile": current, "session": me["session"] if me else None, "switch_to": None, "switch_session": None}
+    hint = {"profile": current, "session": me["session"] if me else None, "stale": me["stale"] if me else None,
+            "switch_to": None, "switch_session": None}
     if me is None:
         return hint
     options = [r for r in rows if r["account"] != me["account"]
@@ -183,12 +188,12 @@ def session_row(d: Path):
     """One profile for switch_hint: its organization, account and 5-hour % (None when unreadable now)."""
     acct = oauth_account(d)
     o = keychain_oauth(d)
-    session = None
+    session = stale = None
     if o and o.get("expiresAt") and o["expiresAt"] / 1000 > time.time():
-        session = next((lim["percent"] for lim in claude_usage(d, o).get("limits") or []
-                        if lim.get("kind") == "session"), None)
+        u, stale = claude_usage(d, o)
+        session = next((lim["percent"] for lim in u.get("limits") or [] if lim.get("kind") == "session"), None)
     return {"profile": profile_name(d), "org": acct.get("organizationUuid"), "account": acct.get("accountUuid"),
-            "session": session}
+            "session": session, "stale": stale}
 
 
 def claude_report(d: Path) -> list[str]:
@@ -216,7 +221,9 @@ def claude_report(d: Path) -> list[str]:
                    f"run claude in this profile once, then re-run{RST}")
         return out
 
-    u = claude_usage(d, o)
+    u, stale = claude_usage(d, o)
+    if stale:
+        out.append(f"{YEL}last known numbers ({stale}){RST}")
     for lim in u.get("limits") or []:
         model = ((lim.get("scope") or {}).get("model") or {}).get("display_name")
         label = {"session": "session (5h)", "weekly_all": "weekly (all)"}.get(lim["kind"], lim["kind"])
@@ -263,9 +270,11 @@ def codex_report(d: Path) -> list[str]:
         return out
 
     key = f"codex:{tok.get('account_id') or d.name}:{idt.get('email', '')}"
-    u = ask_once(key, lambda: http_get(
+    u, stale = ask_once(key, lambda: http_get(
         "https://chatgpt.com/backend-api/wham/usage",
         {"Authorization": f"Bearer {tok['access_token']}", "chatgpt-account-id": tok.get("account_id", "")}))
+    if stale:
+        out.append(f"{YEL}last known numbers ({stale}){RST}")
     rl = u.get("rate_limit") or {}
     for name, key in (("primary", "primary_window"), ("secondary", "secondary_window")):
         if rl.get(key):
@@ -301,7 +310,7 @@ def main_weekly():
     dirs = [d for d in claude_profiles() if (keychain_oauth(d) or {}).get("expiresAt")]  # logged in at all
     with ThreadPoolExecutor(max(1, len(dirs))) as ex:
         pcts = list(ex.map(weekly_percent, dirs))
-    print(weekly_line([(profile_name(d), p) for d, p in zip(dirs, pcts)]))
+    print(weekly_line([(profile_name(d), pct, stale) for d, (pct, stale) in zip(dirs, pcts)]))
 
 
 def fetch_rows():

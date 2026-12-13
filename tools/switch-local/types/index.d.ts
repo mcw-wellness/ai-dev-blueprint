@@ -2,6 +2,8 @@
 export type Hint = {
   profile: string
   session: number | null
+  /** Set when the account's last ask was refused and `session` is its last known value: e.g. '429, from 10:08'. */
+  stale: string | null
   switch_to: string | null
   switch_session: number | null
 }

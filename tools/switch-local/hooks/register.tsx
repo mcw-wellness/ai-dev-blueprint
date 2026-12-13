@@ -25,7 +25,7 @@ async function refresh($: EngineInterface) {
   }
   const h: Hint = JSON.parse(r.stdout)
   await update($, hint, () => h)
-  $.ui.status(h.session === null ? '5h ?' : `5h ${Math.round(h.session)}%`)
+  $.ui.status(h.session === null ? '5h ?' : `5h ${Math.round(h.session)}%${h.stale ? ` (${h.stale})` : ''}`)
 }
 
 async function switchTo($: EngineInterface, target: string) {

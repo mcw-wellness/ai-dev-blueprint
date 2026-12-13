@@ -40,8 +40,11 @@ Codex primary/secondary windows, credits, extra usage).
 - **One file, one ask per account per 10 minutes** (Almir 2026-12-13): every call (this table, the 5-hour band,
   the weekly line, `/switch`) goes through `~/.cache/ai-usage/usage.json`. An account is asked at most once per
   10 minutes; its last response is stored there with its status, a 429 too, and a refused account is not asked
-  again before the 10 minutes are over. So numbers can be up to 10 minutes old, and an `ERROR HTTP 429 … next ask
-  from HH:MM` means: wait until then, running it again changes nothing.
+  again before the 10 minutes are over. So numbers can be up to 10 minutes old.
+- **A refused account shows its last known numbers, marked**: the refusal is stored next to them, not over them, and
+  every display carries the mark: `5h 66% (429, from 10:08)`, `last known numbers (429, from 10:08)` in the table.
+  Say so when you report such numbers. Only an account that never answered prints `ERROR HTTP 429 … next ask from
+  HH:MM`: wait until then, running it again changes nothing.
 - **macOS only** for Claude: credentials are read from the Keychain item
   `Claude Code-credentials[-<sha256(config dir)[:8]>]`. Codex homes need
   `cli_auth_credentials_store = "file"` (credentials in `auth.json`).
