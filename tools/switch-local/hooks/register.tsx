@@ -10,22 +10,38 @@ import type { Hint } from '../types'
 const run = (script: string, ...args: string[]) =>
   ['/bin/sh', '-c', `exec python3 "$HOME/.claude/skills/${script}" "$@"`, 'sh', ...args]
 
-// The 5-hour use of this profile in the status line, and from 90% a red button above the prompt that switches to
-// the freshest profile (Almir 2026-12-10: "at 90% it should be a red button with percentage in
+// The 5-hour use of this profile as its own row of the status line, and from 90% a red button above the prompt that
+// switches to the freshest profile (Almir 2026-12-10: "at 90% it should be a red button with percentage in
 // red and click should switch to the freshest one").
 const RED_AT = 90
+const YELLOW_AT = 70
 const EVERY_MS = 2 * 60_000
 const hint = atom({ plugin: 'switch-local', key: 'hint' } as const, null)
+const problem = atom({ plugin: 'switch-local', key: 'problem' } as const, null)
 
 async function refresh($: EngineInterface) {
   const r = await $.process.run(run('ai-usage/ai-usage.py', '--switch-hint'), { timeoutMs: 30_000 })
   if (r.exitCode !== 0) {
-    $.ui.status(`5h ? (${r.stderr.trim().split('\n').pop() ?? 'ai-usage failed'})`)
+    await update($, problem, () => r.stderr.trim().split('\n').pop() || `ai-usage exit ${r.exitCode}`)
     return
   }
   const h: Hint = JSON.parse(r.stdout)
   await update($, hint, () => h)
-  $.ui.status(h.session === null ? '5h ?' : `5h ${Math.round(h.session)}%${h.stale ? ` (${h.stale})` : ''}`)
+  await update($, problem, () => null)
+}
+
+// The row says what it is in words, and is colored only when the number asks for it: it was `$.ui.status('5h 17%')`,
+// which the terminal draws as a yellow "⚠ switch-local: 5h 17%" at any percent (Almir 2026-12-13: "its always
+// yellow and I have no idea what is meant there").
+const paint = (code: number, text: string) => `\x1b[${code}m${text}\x1b[39m`
+
+export function usageRow(h: Hint | null, why: string | null): string | null {
+  if (why) return paint(33, `5-hour limit: not readable (${why})`)
+  if (!h) return null
+  if (h.session === null) return `5-hour limit on ${h.profile}: not readable`
+  const pct = Math.round(h.session)
+  const row = `5-hour limit on ${h.profile}: ${pct}% used${h.stale ? ` (last known: ${h.stale})` : ''}`
+  return pct >= RED_AT ? paint(31, row) : pct >= YELLOW_AT ? paint(33, row) : row
 }
 
 async function switchTo($: EngineInterface, target: string) {
@@ -37,6 +53,7 @@ async function switchTo($: EngineInterface, target: string) {
 export const register: Register = (on) => {
   on('session.start', async ($, e, next) => {
     const result = await next(e)
+    $.ui.status(undefined) // the line versions up to 0.2.1 left there
     await refresh($)
     $.clock.every(EVERY_MS, () => refresh($))
     return result
@@ -55,6 +72,12 @@ export const register: Register = (on) => {
     const out = [r.stdout.trim(), r.stderr.trim()].filter(Boolean).join('\n')
     if (r.exitCode !== 0) return { text: `switch failed (exit ${r.exitCode}):\n${out}` }
     return { text: target ? out : `${out}\nType /switch <profile>.` }
+  })
+
+  on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
+    const row = usageRow(await read($, hint), await read($, problem))
+    if (!row) return next(e)
+    return next({ ...e, props: { ...e.props, text: e.props.text ? `${e.props.text}\n${row}` : row } })
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {

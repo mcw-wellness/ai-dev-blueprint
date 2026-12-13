@@ -12,6 +12,8 @@ declare module 'claude-code' {
   interface PluginState {
     'switch-local': {
       hint: Hint | null
+      /** Why the last --switch-hint run gave no answer (its last error line); null after a good run. */
+      problem: string | null
     }
   }
 }

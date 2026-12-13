@@ -23,9 +23,9 @@ class WeeklyLine(unittest.TestCase):
         self.assertEqual(au.weekly_line([]), "")
 
 
-def row(profile, session, org="o1", account=None, stale=None):
+def row(profile, session, org="o1", account=None, stale=None, full=False):
     return {"profile": profile, "org": org, "account": account or f"acc-{profile}", "session": session,
-            "stale": stale}
+            "stale": stale, "full": full}
 
 
 class SwitchHint(unittest.TestCase):
@@ -40,6 +40,19 @@ class SwitchHint(unittest.TestCase):
         # default and eventus2 are both akazazic@: they share one 5-hour limit.
         rows = [row("eventus2", 95, account="a"), row("default", 95, account="a"), row("eventus", 40)]
         self.assertEqual(au.switch_hint(rows, "eventus2")["switch_to"], "eventus")
+
+    def test_a_profile_with_a_used_up_limit_is_no_way_out(self):
+        # Almir 2026-12-13: the button offered eventus2 (5-hour 0%) while its weekly limit was at 100%.
+        rows = [row("vvs", 95), row("eventus2", 0, full=True), row("eventus", 40)]
+        self.assertEqual(au.switch_hint(rows, "vvs")["switch_to"], "eventus")
+
+    def test_limits_used_up_are_found_in_any_window_of_the_account(self):
+        usage = {"limits": [{"kind": "session", "percent": 0}, {"kind": "weekly_all", "percent": 63},
+                            {"kind": "weekly_model", "percent": 100}]}
+        self.assertTrue(au.any_limit_full(usage))
+
+    def test_limits_below_100_are_not_used_up(self):
+        self.assertFalse(au.any_limit_full({"limits": [{"kind": "session", "percent": 99.4}]}))
 
     def test_unreadable_profiles_are_skipped(self):
         rows = [row("eventus2", 95), row("eventus", None)]

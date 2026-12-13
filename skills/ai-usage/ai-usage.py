@@ -166,17 +166,23 @@ def weekly_line(readings) -> str:
     return "wk: " + " · ".join(parts) if parts else ""
 
 
+def any_limit_full(usage: dict) -> bool:
+    """One of the account's limits (5-hour, weekly, weekly per model) is used up."""
+    return any(lim["percent"] >= 100 for lim in usage.get("limits") or [])
+
+
 def switch_hint(rows, current):
-    """rows: [{profile, org, account, session (5-hour % or None), stale (ask_once's mark)}] → the current profile's
-    5-hour % with its mark, and the freshest
-    profile to /switch to: any company (Almir 2026-12-10: they all belong together), another account (two profiles
-    on one account share one limit), readable, and fresher than the current one."""
+    """rows: [{profile, org, account, session (5-hour % or None), stale (ask_once's mark), full}] → the current
+    profile's 5-hour % with its mark, and the freshest profile to /switch to: any company (Almir 2026-12-10: they
+    all belong together), another account (two profiles on one account share one limit), readable, fresher than
+    the current one, and with no limit used up (Almir 2026-12-13: eventus2 was offered at 5-hour 0% with its
+    weekly limit at 100%)."""
     me = next((r for r in rows if r["profile"] == current), None)
     hint = {"profile": current, "session": me["session"] if me else None, "stale": me["stale"] if me else None,
             "switch_to": None, "switch_session": None}
     if me is None:
         return hint
-    options = [r for r in rows if r["account"] != me["account"]
+    options = [r for r in rows if r["account"] != me["account"] and not r["full"]
                and r["session"] is not None and (me["session"] is None or r["session"] < me["session"])]
     if options:
         best = min(options, key=lambda r: r["session"])
@@ -188,12 +194,13 @@ def session_row(d: Path):
     """One profile for switch_hint: its organization, account and 5-hour % (None when unreadable now)."""
     acct = oauth_account(d)
     o = keychain_oauth(d)
-    session = stale = None
+    session, stale, full = None, None, False
     if o and o.get("expiresAt") and o["expiresAt"] / 1000 > time.time():
         u, stale = claude_usage(d, o)
         session = next((lim["percent"] for lim in u.get("limits") or [] if lim.get("kind") == "session"), None)
+        full = any_limit_full(u)
     return {"profile": profile_name(d), "org": acct.get("organizationUuid"), "account": acct.get("accountUuid"),
-            "session": session, "stale": stale}
+            "session": session, "stale": stale, "full": full}
 
 
 def claude_report(d: Path) -> list[str]:
