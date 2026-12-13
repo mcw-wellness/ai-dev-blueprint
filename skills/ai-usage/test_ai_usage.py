@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import unittest
 from pathlib import Path
 
@@ -48,25 +49,72 @@ class SwitchHint(unittest.TestCase):
                          {"profile": "vvs", "session": None, "switch_to": None, "switch_session": None})
 
 
-class CachedRows(unittest.TestCase):
+class AskOnce(unittest.TestCase):
+    """Almir 2026-12-13: one file, the server is asked at most once per 10 minutes per account, and the last
+    response is stored in it, a 429 too."""
+
     def setUp(self):
         import tempfile
-        self.cache = Path(tempfile.mkdtemp()) / "rows.json"
+        self.file = Path(tempfile.mkdtemp()) / "usage.json"
         self.calls = 0
 
-    def fetch(self):
+    def ok(self):
         self.calls += 1
-        return [row("eventus", self.calls)]
+        return 200, {"n": self.calls}
 
-    def test_windows_share_one_fetch_for_two_minutes(self):
-        au.cached_rows(1000, self.fetch, self.cache)
-        rows = au.cached_rows(1100, self.fetch, self.cache)
-        self.assertEqual((self.calls, rows[0]["session"]), (1, 1))
+    def too_many(self):
+        self.calls += 1
+        return 429, "rate limited"
 
-    def test_older_than_two_minutes_fetches_again(self):
-        au.cached_rows(1000, self.fetch, self.cache)
-        rows = au.cached_rows(1121, self.fetch, self.cache)
-        self.assertEqual((self.calls, rows[0]["session"]), (2, 2))
+    def test_a_second_ask_within_ten_minutes_is_answered_from_the_file(self):
+        au.ask_once("claude:a", self.ok, lambda: 1000, self.file)
+        body = au.ask_once("claude:a", self.ok, lambda: 1599, self.file)
+        self.assertEqual((self.calls, body), (1, {"n": 1}))
+
+    def test_after_ten_minutes_the_server_is_asked_again(self):
+        au.ask_once("claude:a", self.ok, lambda: 1000, self.file)
+        body = au.ask_once("claude:a", self.ok, lambda: 1600, self.file)
+        self.assertEqual((self.calls, body), (2, {"n": 2}))
+
+    def test_each_account_has_its_own_ten_minutes(self):
+        au.ask_once("claude:a", self.ok, lambda: 1000, self.file)
+        body = au.ask_once("claude:b", self.ok, lambda: 1001, self.file)
+        self.assertEqual((self.calls, body), (2, {"n": 2}))
+
+    def test_a_429_is_reported_with_its_status(self):
+        with self.assertRaisesRegex(au.ProfileError, "HTTP 429.*rate limited"):
+            au.ask_once("claude:a", self.too_many, lambda: 1000, self.file)
+
+    def test_a_429_is_stored_and_the_server_is_left_alone_for_ten_minutes(self):
+        with self.assertRaises(au.ProfileError):
+            au.ask_once("claude:a", self.too_many, lambda: 1000, self.file)
+        with self.assertRaisesRegex(au.ProfileError, "HTTP 429"):
+            au.ask_once("claude:a", self.ok, lambda: 1300, self.file)
+        self.assertEqual(self.calls, 1)
+        self.assertEqual(json.loads(self.file.read_text())["claude:a"],
+                         {"at": 1000, "status": 429, "body": "rate limited"})
+
+    def test_no_answer_at_all_counts_as_an_ask_too(self):
+        def unreachable():
+            self.calls += 1
+            raise TimeoutError("timed out")
+        with self.assertRaisesRegex(au.ProfileError, "no answer.*timed out"):
+            au.ask_once("claude:a", unreachable, lambda: 1000, self.file)
+        with self.assertRaisesRegex(au.ProfileError, "no answer"):
+            au.ask_once("claude:a", self.ok, lambda: 1300, self.file)
+        self.assertEqual(self.calls, 1)
+
+    def test_the_ten_minutes_count_from_the_ask_not_from_the_wait_before_it(self):
+        # A caller that waited for its turn must read the clock after the wait: the clock here is read once.
+        clock = iter([1000, 1590])
+        au.ask_once("claude:a", self.ok, lambda: next(clock), self.file)
+        au.ask_once("claude:a", self.ok, lambda: next(clock), self.file)
+        self.assertEqual(self.calls, 1)
+
+    def test_after_a_429_the_next_ask_ten_minutes_later_can_succeed(self):
+        with self.assertRaises(au.ProfileError):
+            au.ask_once("claude:a", self.too_many, lambda: 1000, self.file)
+        self.assertEqual(au.ask_once("claude:a", self.ok, lambda: 1600, self.file), {"n": 2})
 
 
 if __name__ == "__main__":

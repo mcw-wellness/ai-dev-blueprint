@@ -37,6 +37,11 @@ Codex primary/secondary windows, credits, extra usage).
 - **Unofficial endpoints** (`api.anthropic.com/api/oauth/usage`, `chatgpt.com/backend-api/wham/usage`)
   — the same ones `/usage` and CodexBar use. If they change, the script prints `ERROR` for the
   profile and exits 1; report that rather than guessing numbers.
+- **One file, one ask per account per 10 minutes** (Almir 2026-12-13): every call (this table, the 5-hour band,
+  the weekly line, `/switch`) goes through `~/.cache/ai-usage/usage.json`. An account is asked at most once per
+  10 minutes; its last response is stored there with its status, a 429 too, and a refused account is not asked
+  again before the 10 minutes are over. So numbers can be up to 10 minutes old, and an `ERROR HTTP 429 … next ask
+  from HH:MM` means: wait until then, running it again changes nothing.
 - **macOS only** for Claude: credentials are read from the Keychain item
   `Claude Code-credentials[-<sha256(config dir)[:8]>]`. Codex homes need
   `cli_auth_credentials_store = "file"` (credentials in `auth.json`).

@@ -13,6 +13,7 @@ Uses unofficial endpoints (the same ones /usage and CodexBar use):
   GET https://chatgpt.com/backend-api/wham/usage
 """
 import base64
+import fcntl
 import hashlib
 import json
 import os
@@ -61,13 +62,46 @@ def iso(s: str) -> float:
     return datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
 
 
-def http_json(url: str, headers: dict) -> dict:
+def http_get(url: str, headers: dict):
+    """(200, the JSON body) or (the error status, the start of its text)."""
     req = urllib.request.Request(url, headers={"User-Agent": "ai-usage", **headers})
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
-            return json.load(r)
+            return 200, json.load(r)
     except urllib.error.HTTPError as e:
-        raise ProfileError(f"HTTP {e.code} from {url}: {e.read()[:200].decode(errors='replace')}")
+        return e.code, e.read()[:200].decode(errors="replace")
+
+
+USAGE_FILE = HOME / ".cache" / "ai-usage" / "usage.json"
+MIN_GAP_S = 600
+
+
+def ask_once(key, ask, clock=time.time, file=USAGE_FILE, min_gap=MIN_GAP_S):
+    """The one way to the usage servers. One file for every caller and every open window: an account (key) is asked
+    at most once per 10 minutes, and its last response is stored there, a 429 or other error status too, so a
+    refused account is left alone as well (Almir 2026-12-13, after the status band of every window ran into 429).
+    ask() → (status, body); no answer at all (timeout, no network, not JSON) is stored as status 0, because the
+    server may have been asked. Returns the body of a 200; any other stored status raises."""
+    file.parent.mkdir(parents=True, exist_ok=True)
+    with open(file.with_suffix(".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)  # whoever waits here reads what the first one stored
+        now = clock()  # after the wait for the lock
+        saved = json.loads(file.read_text()) if file.exists() else {}
+        last = saved.get(key)
+        if last is None or now - last["at"] >= min_gap:
+            try:
+                status, body = ask()
+            except (OSError, ValueError) as e:  # stored and raised below like any refusal, not swallowed
+                status, body = 0, f"no answer: {type(e).__name__}: {e}"
+            last = saved[key] = {"at": now, "status": status, "body": body}
+            tmp = file.with_suffix(".tmp")
+            tmp.write_text(json.dumps(saved))
+            tmp.replace(file)
+    if last["status"] != 200:
+        hhmm = lambda ts: datetime.fromtimestamp(ts).strftime("%H:%M")
+        raise ProfileError(f"HTTP {last['status']} for {key}: {last['body']} "
+                           f"(asked {hhmm(last['at'])}, next ask from {hhmm(last['at'] + min_gap)})")
+    return last["body"]
 
 
 def jwt(token: str) -> dict:
@@ -92,9 +126,17 @@ def keychain_oauth(d: Path):
     return json.loads(r.stdout)["claudeAiOauth"] if r.returncode == 0 else None
 
 
-def claude_usage(o: dict) -> dict:
-    return http_json("https://api.anthropic.com/api/oauth/usage",
-                     {"Authorization": f"Bearer {o['accessToken']}", "anthropic-beta": "oauth-2025-04-20"})
+def oauth_account(d: Path) -> dict:
+    cfg = HOME / ".claude.json" if d == HOME / ".claude" else d / ".claude.json"
+    return (json.loads(cfg.read_text()).get("oauthAccount") or {}) if cfg.exists() else {}
+
+
+def claude_usage(d: Path, o: dict) -> dict:
+    """Keyed by account: two profiles on one account share one limit, so also one ask."""
+    key = "claude:" + (oauth_account(d).get("accountUuid") or d.name)
+    return ask_once(key, lambda: http_get(
+        "https://api.anthropic.com/api/oauth/usage",
+        {"Authorization": f"Bearer {o['accessToken']}", "anthropic-beta": "oauth-2025-04-20"}))
 
 
 def weekly_percent(d: Path):
@@ -103,7 +145,7 @@ def weekly_percent(d: Path):
     o = keychain_oauth(d)
     if not o or not o.get("expiresAt") or o["expiresAt"] / 1000 < time.time():
         return None
-    for lim in claude_usage(o).get("limits") or []:
+    for lim in claude_usage(d, o).get("limits") or []:
         if lim.get("kind") == "weekly_all":
             return lim["percent"]
     return None
@@ -139,13 +181,12 @@ def switch_hint(rows, current):
 
 def session_row(d: Path):
     """One profile for switch_hint: its organization, account and 5-hour % (None when unreadable now)."""
-    cfg = HOME / ".claude.json" if d == HOME / ".claude" else d / ".claude.json"
-    acct = (json.loads(cfg.read_text()).get("oauthAccount") or {}) if cfg.exists() else {}
+    acct = oauth_account(d)
     o = keychain_oauth(d)
     session = None
     if o and o.get("expiresAt") and o["expiresAt"] / 1000 > time.time():
-        session = next((lim["percent"] for lim in claude_usage(o).get("limits") or [] if lim.get("kind") == "session"),
-                       None)
+        session = next((lim["percent"] for lim in claude_usage(d, o).get("limits") or []
+                        if lim.get("kind") == "session"), None)
     return {"profile": profile_name(d), "org": acct.get("organizationUuid"), "account": acct.get("accountUuid"),
             "session": session}
 
@@ -154,8 +195,7 @@ def claude_report(d: Path) -> list[str]:
     default = d == HOME / ".claude"
     service = "Claude Code-credentials" if default else \
         "Claude Code-credentials-" + hashlib.sha256(str(d).encode()).hexdigest()[:8]
-    cfg_file = HOME / ".claude.json" if default else d / ".claude.json"
-    acct = json.loads(cfg_file.read_text()).get("oauthAccount", {}) if cfg_file.exists() else {}
+    acct = oauth_account(d)
     email = acct.get("emailAddress", "?")
     org = acct.get("organizationName", "")
 
@@ -176,7 +216,7 @@ def claude_report(d: Path) -> list[str]:
                    f"run claude in this profile once, then re-run{RST}")
         return out
 
-    u = claude_usage(o)
+    u = claude_usage(d, o)
     for lim in u.get("limits") or []:
         model = ((lim.get("scope") or {}).get("model") or {}).get("display_name")
         label = {"session": "session (5h)", "weekly_all": "weekly (all)"}.get(lim["kind"], lim["kind"])
@@ -222,9 +262,10 @@ def codex_report(d: Path) -> list[str]:
         out.append(f"{YEL}access token expired — run codex in this profile once, then re-run{RST}")
         return out
 
-    u = http_json("https://chatgpt.com/backend-api/wham/usage",
-                  {"Authorization": f"Bearer {tok['access_token']}",
-                   "chatgpt-account-id": tok.get("account_id", "")})
+    key = f"codex:{tok.get('account_id') or d.name}:{idt.get('email', '')}"
+    u = ask_once(key, lambda: http_get(
+        "https://chatgpt.com/backend-api/wham/usage",
+        {"Authorization": f"Bearer {tok['access_token']}", "chatgpt-account-id": tok.get("account_id", "")}))
     rl = u.get("rate_limit") or {}
     for name, key in (("primary", "primary_window"), ("secondary", "secondary_window")):
         if rl.get(key):
@@ -263,25 +304,6 @@ def main_weekly():
     print(weekly_line([(profile_name(d), p) for d, p in zip(dirs, pcts)]))
 
 
-ROWS_CACHE = HOME / ".cache" / "ai-usage" / "session-rows.json"
-ROWS_MAX_AGE_S = 120
-
-
-def cached_rows(now, fetch, cache=ROWS_CACHE, max_age=ROWS_MAX_AGE_S):
-    """Every open Claude window asks every 2 minutes; one fetch per 2 minutes for all of them, or the usage server
-    answers 429 (2026-12-10)."""
-    if cache.exists():
-        saved = json.loads(cache.read_text())
-        if now - saved["at"] < max_age:
-            return saved["rows"]
-    rows = fetch()
-    cache.parent.mkdir(parents=True, exist_ok=True)
-    tmp = cache.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"at": now, "rows": rows}))
-    tmp.replace(cache)
-    return rows
-
-
 def fetch_rows():
     dirs = [d for d in claude_profiles() if (keychain_oauth(d) or {}).get("expiresAt")]
     with ThreadPoolExecutor(max(1, len(dirs))) as ex:
@@ -290,7 +312,7 @@ def fetch_rows():
 
 def main_switch_hint(current):
     """JSON for the switch-local band: this profile's 5-hour % and the freshest profile to switch to."""
-    print(json.dumps(switch_hint(cached_rows(time.time(), fetch_rows), current)))
+    print(json.dumps(switch_hint(fetch_rows(), current)))
 
 
 def main():
