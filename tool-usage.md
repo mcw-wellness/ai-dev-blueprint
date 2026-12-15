@@ -11,19 +11,22 @@ Which AI handles which job, and why. The short answer: use multiple models for i
 | Plan review (pre-code) | Fable + GPT Astra (Codex) | Independent second opinions catch bad plans early |
 | Code review (post-code) | GPT Astra (Codex) + Fable + CodeRabbit | Multi-review; every finding must be addressed or rejected |
 | Optional third review + brainstorm | Cursor (`/cursor` skill) | Composer 2.5. **Available and verified working** (2026-08-02). Optional — not in the default loop. |
-| Web research / search / brainstorm | Gemini (`/gemini` skill) | **Required** link. CLI-only (no MCP). Research runs on **Flash** (`gemini-flash-latest`, Almir 2026-11-24: cost). |
+| Web research / search / brainstorm | Claude's own web search + GPT Astra (`codex --search exec`) | Gemini (`/gemini` skill) **only when Almir asks for it** in that message (2026-12-15). |
 
 ## Hard rules
 
-- **Gemini is out of reviews** (cost, Almir 2026-11-24). It stays for web research and the marketing council.
-- **Web research runs on Gemini Flash** (`-m gemini-flash-latest`, Almir 2026-11-24: cost). This replaced the
-  earlier "Pro only, never Flash" rule. Other Gemini work (brainstorm, visual/3D, the marketing council) stays on Pro.
-  - **CLI (`/gemini` skill):** `search` defaults to Flash; everything else to the Pro-line default.
+- **Gemini only on Almir's explicit request**, in every project: no Gemini model (Flash, Pro, Neon, Carbon, any other)
+  in research, reviews, brainstorms or councils unless Almir asks for Gemini in that message. Web research runs on
+  Claude's own web search and GPT Astra (`codex --search exec … -s read-only`). Why (Almir 2026-12-15, after Gemini
+  Flash invented court case numbers, fines and competitors in a 30-country market check and Carbon came back empty
+  twice): „dont use gemini any more please and document that it is used only on explicit demand". Before: Gemini out
+  of reviews (2026-11-24) but required for web research and the marketing council.
+  - When Almir does ask for it: **CLI (`/gemini` skill):** `search` defaults to Flash; everything else to the Pro-line default.
   - **MCP (`mcp__gemini__*`, where a project has it):** the working Pro model is **`gemini-3.1-pro-preview`**.
     🚨 **`gemini-3-pro-preview` 404s** — the call fails with `MCP error -32603 ... Not Found`. It is
     still listed in the tool's enum, so it looks valid and isn't. Pass `gemini-3.1-pro-preview`
     explicitly rather than relying on the default. (Confirmed 2026-07-29.)
-- **Perplexity is removed** — Gemini replaced it for all web research. Do not reinstall or call it.
+- **Perplexity is removed.** Do not reinstall or call it.
 - **"Ask Codex" / "check with Codex"** always goes through the `/codex-review` skill, never a standalone tool.
 - **An agent calling Codex uses the plain default `codex` command** (`codex exec …`), never a profile launcher
   (`codex-vvs`, `codex-almir`). The prompt goes in as an argument or on stdin with `-`; a call that waits on stdin

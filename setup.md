@@ -62,9 +62,9 @@ MCPs are configured **per instance** in each instance's `.claude.json` file (not
 
 Currently installed: none.
 
-Perplexity (`perplexity-ask`) was removed 2026-07-02 — Gemini grounded search superseded it for all web research. Do not re-add it.
+Perplexity (`perplexity-ask`) was removed 2026-07-02 — Do not re-add it.
 
-Gemini is **not** an MCP. It's the `/gemini` skill (CLI-based) — see [tool-usage.md](tool-usage.md). This is the web-research tool, and it's a **required** link in the chain (CLI-only; no MCP). If an old `~/.claude/settings.json` still carries a `mcpServers.gemini` (or `perplexity-ask`) block, remove it — those are stale.
+Gemini is **not** an MCP. It's the `/gemini` skill (CLI-based), used **only when Almir asks for it** (2026-12-15) — see [tool-usage.md](tool-usage.md). Web research runs on Claude's own web search and GPT Astra. If an old `~/.claude/settings.json` still carries a `mcpServers.gemini` (or `perplexity-ask`) block, remove it — those are stale.
 
 ## Google Workspace: mail, Drive, Calendar, Search Console (all profiles)
 
