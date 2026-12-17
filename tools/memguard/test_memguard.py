@@ -211,7 +211,7 @@ class Watch(unittest.TestCase):
         mg.watch_step(e, mg.WatchState())
         self.assertFalse(e.log.exists() and "killed" in e.log.read_text())
 
-    def test_warning_that_stays_15_s_kills_the_holder_too(self):
+    def test_warning_that_stays_120_s_kills_the_holder_too(self):
         f = Fake([(60, 1), (8, 2)], alive={7, 8, 9}, builds=self.builds)
         e = f.env()
         mg.acquire(e, 7, "kiosk")
@@ -219,8 +219,10 @@ class Watch(unittest.TestCase):
         mg.watch_step(e, st)
         f.sleep(5)
         mg.watch_step(e, st)
-        self.assertNotIn(7, f.killed)
-        f.sleep(10)
+        f.sleep(100)
+        mg.watch_step(e, st)
+        self.assertNotIn(7, f.killed)  # 105 s of warning: the running build survives (it was 15 s before 2026-12-17)
+        f.sleep(15)
         mg.watch_step(e, st)
         self.assertIn(7, f.killed)
         self.assertFalse(e.slot.exists())

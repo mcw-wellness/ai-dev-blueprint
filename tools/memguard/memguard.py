@@ -138,7 +138,7 @@ class Env:
     wait_s: int = setting("MEMGUARD_WAIT_S", 1800)
     stale_s: int = setting("MEMGUARD_STALE_S", 5400)
     poll_s: int = 10
-    grace_s: int = 15
+    grace_s: int = setting("MEMGUARD_GRACE_S", 120)
     memory: Callable = read_memory
     alive: Callable = pid_alive
     builds: Callable = list_builds
