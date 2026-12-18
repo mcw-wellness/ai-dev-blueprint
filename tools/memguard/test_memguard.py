@@ -74,6 +74,18 @@ class Acquire(unittest.TestCase):
         self.assertEqual(mg.acquire(f.env(), 7, "kiosk"), 0)
         self.assertGreater(f.now, 1000.0)
 
+    def test_a_long_wait_points_once_to_building_on_another_mac(self):
+        f = Fake([(10, 1)] * 40 + [(40, 1)], alive={7})
+        self.assertEqual(mg.acquire(f.env(poll_s=5), 7, "kiosk"), 0)
+        tips = [l for l in f.lines if "Another Mac can build" in l]
+        self.assertEqual(len(tips), 1)
+        self.assertIn("setup.md", tips[0])
+
+    def test_a_short_wait_gives_no_tip(self):
+        f = Fake([(10, 1), (10, 1), (40, 1)], alive={7})
+        mg.acquire(f.env(poll_s=5), 7, "kiosk")
+        self.assertFalse(any("Another Mac can build" in l for l in f.lines))
+
     def test_waits_for_another_live_holder(self):
         f = Fake([(60, 1)], alive={7, 8})
         e = f.env()

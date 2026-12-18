@@ -208,8 +208,14 @@ def take(e, pid, label):
         return True
 
 
+# Almir 2026-12-18: a build waited 11 minutes behind another session while a second Mac stood idle.
+TIP_AFTER_S = 120
+TIP = ("tip: this Mac is busy. Another Mac can build over SSH: see the table 'SSH to Almir's other machines' in "
+       "ai-dev-blueprint/setup.md and the note next to its key (~/.ssh/<key>.README.md)")
+
+
 def acquire(e, pid, label):
-    start, last_said = e.clock(), None
+    start, last_said, tipped = e.clock(), None, False
     while True:
         free, pressure = e.memory()
         h = holder(e)
@@ -233,6 +239,9 @@ def acquire(e, pid, label):
         if last_said is None or e.clock() - last_said >= 30:
             e.say(f"{label} waits: {why}")
             last_said = e.clock()
+        if not tipped and waited >= TIP_AFTER_S:
+            e.say(TIP)
+            tipped = True
         e.sleep(e.poll_s)
 
 

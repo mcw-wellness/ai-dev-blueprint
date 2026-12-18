@@ -12,6 +12,11 @@ Claude sessions at once, on a 24 GB machine. „The runners should check memory 
 | **Watcher** (always running, launchd) | Every 5 s it reads the Mac's memory pressure. At **warning** it kills this user's idle Gradle processes: not the build that holds the slot, not a build that waits at the gate or started less than 30 s ago (it has not reached the gate yet), and no Kotlin compiler while a build holds the slot (it may be that build's). If the pressure is still not normal 120 s later (`MEMGUARD_GRACE_S`; 15 s until 2026-12-17, raised by Almir after it killed builds at 45–50 % free), or it is **critical**, it kills every Gradle and Kotlin build process including the one that holds the slot, and frees the slot. At **critical** it also kills this user's vitest test runners (`node (vitest …)`): on 12-13 at 15:51 two parallel browser test runs held 17 GB. Every kill is written to `~/Library/Logs/memguard.log` and shown as a macOS notification. |
 | **Idle builds go away** | `~/.gradle/gradle.properties` sets `org.gradle.daemon.idletimeout=120000`: a Gradle process exits 2 minutes after its last build instead of 3 hours. |
 
+A build that has waited 2 minutes at the gate prints one tip: another Mac can build over SSH (the table „SSH to
+Almir's other machines" in [setup.md](../../setup.md), the note next to the key). Almir 2026-12-18, after a build
+waited 11 minutes behind another session: „this memory watcher should … remind you that … you could try building
+over SSH on another Mac".
+
 CPU is not checked: a busy CPU slows the Mac but does not restart it, and one build at a time already caps it.
 
 ## Rules
