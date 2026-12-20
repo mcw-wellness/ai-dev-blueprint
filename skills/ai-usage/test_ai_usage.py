@@ -23,6 +23,13 @@ class WeeklyLine(unittest.TestCase):
         self.assertEqual(au.weekly_line([]), "")
 
 
+class Jwt(unittest.TestCase):
+    def test_decodes_the_payload_of_an_unpadded_token(self):
+        import base64
+        payload = base64.urlsafe_b64encode(json.dumps({"email": "a@b.c", "exp": 1}).encode()).decode().rstrip("=")
+        self.assertEqual(au.jwt(f"h.{payload}.sig"), {"email": "a@b.c", "exp": 1})
+
+
 def row(profile, session, org="o1", account=None, stale=None, full=False):
     return {"profile": profile, "org": org, "account": account or f"acc-{profile}", "session": session,
             "stale": stale, "full": full}

@@ -113,6 +113,11 @@ def ask_once(key, ask, clock=time.time, file=USAGE_FILE, min_gap=MIN_GAP_S):
     return last["body"], f"{last['status'] or 'no answer'}, from {hhmm(last['good_at'])}"
 
 
+def jwt(token: str) -> dict:
+    p = token.split(".")[1]
+    return json.loads(base64.urlsafe_b64decode(p + "=" * (-len(p) % 4)))
+
+
 # ---------- Claude ----------
 
 def claude_profiles():
