@@ -16,10 +16,10 @@ Each machine runs multiple Claude Code instances with isolated accounts. The env
 
 | Instance | Command | Config Dir | Account | Terminal Color |
 |---|---|---|---|---|
-| eventus | `claude-eventus` | `~/.claude-eventus/` | Eventus work account | Midnight Indigo `#0C1445` |
-| eventus2 | `claude-eventus2` | `~/.claude-eventus2/` | Eventus work (akazazic@) | Deep Teal `#0B3A3A` |
-| tcp | `claude-tcp` | `~/.claude-tcp/` | TCP work account | Royal Plum `#2A0A3D` |
+| `<name>` | `claude-<name>` | `~/.claude-<name>/` | one account per instance | one colour per instance |
 | (default) | `claude` | `~/.claude/` or the last-used profile | **Router**: opens the profile in `~/.claude/active-profile`, black background; `/switch` changes it ([tools/claude-router](tools/claude-router/README.md)) | Black |
+
+My own profiles (names, accounts, colours, per-profile settings) are in a private file, not in this public repo: `~/Documents/GitHub/kaza/documents/-ai-setup/profiles.md`.
 
 Shared across instances (symlinked): `plugins/`, `skills/`, `chrome/`, `CLAUDE.md`.
 Isolated per instance: auth/credentials, sessions, history, project memory, `.claude.json` (MCPs), `settings.json`.
@@ -47,8 +47,7 @@ Codex uses the same isolation idea as Claude, keyed by `CODEX_HOME` instead of `
 
 | Instance | Command | Config Dir | Account | Terminal Color |
 |---|---|---|---|---|
-| almir | `codex-almir` | `~/.codex-almir/` | Personal | Graphite `#202028` |
-| vvs | `codex-vvs` | `~/.codex-vvs/` | VVS work | Midnight Indigo `#0C1445` |
+| `<name>` | `codex-<name>` | `~/.codex-<name>/` | one account per instance | one colour per instance |
 | (default) | `codex` | `~/.codex/` | Default | Default |
 
 Each named home sets `cli_auth_credentials_store = "file"` in its `config.toml` so logins stay

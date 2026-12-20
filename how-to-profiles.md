@@ -17,16 +17,14 @@ doc is the *recreate-from-scratch procedure*.
 Each profile = an isolated config home + a launcher script in `~/bin/`. Launchers only differ by
 three variables: **tool**, **name/home**, **terminal colour**.
 
-### Claude Code — 3 named instances + default
+### Claude Code — named instances + default
 
-A 3-colour palette (dark-theme aligned) covers all profiles; colour = identity, so each Codex
-profile reuses its human's colour.
+My own profiles (names, accounts, colours, per-profile settings) are in a private file, not in this public repo: `~/Documents/GitHub/kaza/documents/-ai-setup/profiles.md`.
+One colour per profile: colour = identity.
 
 | Name | Launcher | Config home (`CLAUDE_CONFIG_DIR`) | Account | Colour (hex / 16-bit RGB) |
 |---|---|---|---|---|
-| eventus | `claude-eventus` | `~/.claude-eventus/` | Eventus work (`almir.kazazic@`) | Midnight Indigo `#0C1445` `{3084,5140,17733}` |
-| eventus2 | `claude-eventus2` | `~/.claude-eventus2/` | Eventus work (`akazazic@`); same `settings.json` as eventus | Deep Teal `#0B3A3A` `{2827,14906,14906}` |
-| tcp | `claude-tcp` | `~/.claude-tcp/` | TCP work | Royal Plum `#2A0A3D` `{10794,2570,15677}` |
+| `<name>` | `claude-<name>` | `~/.claude-<name>/` | one account per profile | one colour per profile |
 | (default) | `claude` → router | last-used profile (`~/.claude/active-profile`) | see [tools/claude-router](tools/claude-router/README.md) | Black |
 
 Every named Claude launcher runs: `claude-session claude --dangerously-skip-permissions --verbose` ([tools/claude-router](tools/claude-router/README.md): it wraps `caffeinate -i` and restarts the session in place after `/switch`).
@@ -34,12 +32,13 @@ Every named Claude launcher runs: `claude-session claude --dangerously-skip-perm
 is open; Claude Code's own caffeinate only covers active turns, so idle sessions slept on battery.
 Lid close still sleeps.
 
-### Codex — 2 named instances + default
+### Codex — named instances + default
+
+My own Codex profiles: the same private file.
 
 | Name | Launcher | Config home (`CODEX_HOME`) | Account | Colour (hex / 16-bit RGB) |
 |---|---|---|---|---|
-| almir | `codex-almir` | `~/.codex-almir/` | Personal | Graphite `#202028` `{8224,8224,10280}` |
-| vvs | `codex-vvs` | `~/.codex-vvs/` | VVS work | Midnight Indigo `#0C1445` `{3084,5140,17733}` |
+| `<name>` | `codex-<name>` | `~/.codex-<name>/` | one account per profile | one colour per profile |
 | (default) | `codex` | `~/.codex/` | Default | terminal default |
 
 Every named Codex launcher runs: `codex --yolo`.
@@ -52,7 +51,7 @@ them.
 
 ## Step 1 — the launcher scripts
 
-All five launchers are the same script with three variables filled in. Generate them with this
+Every launcher is the same script with three variables filled in. Generate them with this
 helper (paste into a shell on the new machine):
 
 ```bash
@@ -77,11 +76,8 @@ mk-launcher() {
   echo "wrote $path"
 }
 
-mk-launcher claude eventus 3084  5140  17733   # Midnight Indigo #0C1445
-mk-launcher claude tcp     10794 2570  15677   # Royal Plum      #2A0A3D
-mk-launcher claude eventus2 2827 14906 14906   # Deep Teal       #0B3A3A
-mk-launcher codex  almir   8224  8224  10280   # Graphite        #202028
-mk-launcher codex  vvs     3084  5140  17733   # Midnight Indigo #0C1445
+mk-launcher claude <name> <R> <G> <B>   # one line per profile in the private file
+mk-launcher codex  <name> <R> <G> <B>
 ```
 
 Ensure `~/bin` is on `PATH` (add `export PATH="$HOME/bin:$PATH"` to `~/.zshrc` if it isn't). On WSL
@@ -92,10 +88,10 @@ colours there.
 
 ## Step 2 — Claude instances
 
-For each named instance (`eventus`, `eventus2`, `tcp`):
+For each named Claude profile (names: the private file):
 
 ```bash
-for name in eventus eventus2 tcp; do
+for name in <name> <name> …; do
   mkdir -p ~/.claude-$name
   # Share CLAUDE.md, skills, plugins, chrome from the default home (see setup.md)
   for item in CLAUDE.md skills plugins chrome; do
@@ -125,13 +121,7 @@ Then per instance:
 }
 ```
 
-**Per-instance deltas:**
-
-| Instance | Adds / overrides |
-|---|---|
-| **eventus** | `env`: `EVENTUS_DATA_REPO=/…/eventus/ai-support-agent-knowledge`, `JIRA_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN=<PLACEHOLDER>`. Marketplaces `eventus-poc` (`EventusSystems/poc-claude-plugin`) + `snakeo-co-commands` (`SnakeO/claude-co-commands`). `tui:"fullscreen"`, `autoCompactEnabled:true`, `agentPushNotifEnabled:true`, `remoteControlAtStartup:false` |
-| **tcp** | `model:"opus[1m]"`. Marketplace `tcp-marketplace` (`tcp-advisors/tcp-claude-plugins`) + plugin `tcp-feature-db@tcp-marketplace`. `tui:"fullscreen"`, `showThinkingSummaries:true` |
-| **(default `~/.claude`)** | `permissions.defaultMode:"bypassPermissions"` (+ explicit allow list). This is the home the named instances symlink `CLAUDE.md`/`skills`/`plugins`/`chrome` from — set it up first. |
+**Per-profile deltas:** in the private file. The default `~/.claude` adds `permissions.defaultMode:"bypassPermissions"` (+ an explicit allow list); it is the home the named profiles symlink `CLAUDE.md`/`skills`/`plugins`/`chrome` from, so set it up first.
 
 > The default `~/.claude/CLAUDE.md` is a single line: `@~/Documents/GitHub/ai-dev-blueprint/AGENTS.md`.
 > That's the whole hookup — every instance inherits the blueprint through the symlinked `CLAUDE.md`.
@@ -140,10 +130,10 @@ Then per instance:
 
 ## Step 3 — Codex instances
 
-Codex isolates by `CODEX_HOME` (the same idea as `CLAUDE_CONFIG_DIR`). For each (`almir`, `vvs`):
+Codex isolates by `CODEX_HOME` (the same idea as `CLAUDE_CONFIG_DIR`). For each named Codex profile:
 
 ```bash
-for name in almir vvs; do
+for name in <name> <name> …; do
   mkdir -p ~/.codex-$name
   # Sync the cross-tool review policy from the blueprint (see Step 4)
   ln -sf ~/Documents/GitHub/ai-dev-blueprint/codex-review-policy.md ~/.codex-$name/AGENTS.md
@@ -197,8 +187,8 @@ encode. Keep both in sync from the blueprint:
 
 ```bash
 echo $CLAUDE_INSTANCE            # inside a claude-<name> session → the name
-claude-eventus --version         # each launcher resolves + auth works
-codex-almir --version
+claude-<name> --version         # each launcher resolves + auth works
+codex-<name> --version
 gemini --version                 # web-research link is live
 ```
 
