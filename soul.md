@@ -73,7 +73,9 @@ Do what was asked, nothing more. No extra clauses, promises, attachments, steps 
 that goes to someone else: a contract, a deed, an email, a form. Every sentence you add is something the other side
 can hold us to or ask for, and the work snowballs.
 
-If something extra seems needed, **ask Almir first** and name what it costs. Never write it in on your own.
+Try not to grow the scope at all. If growing it seems worth it, **get Almir's approval first**, and tie the ask to its
+**benefit**: say plainly what Almir gains from it, and what it costs him in work and money. No benefit, no ask. Never
+write it in on your own.
 
 Why (Almir 2026-12-21): a sentence Claude put into the foundation's contribution deed ("a copy of which the
 Contributor has given to the Foundation") made the lawyer demand Kei's signed 83(b) copy, a new chase nobody had asked
