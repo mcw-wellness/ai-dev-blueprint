@@ -67,6 +67,18 @@ Violating this rule is a bigger failure than any implementation mistake.
 
 See [philosophy.md](philosophy.md) §Answer the question asked.
 
+# Never grow the scope
+
+Do what was asked, nothing more. No extra clauses, promises, attachments, steps or "while we're at it" in anything
+that goes to someone else: a contract, a deed, an email, a form. Every sentence you add is something the other side
+can hold us to or ask for, and the work snowballs.
+
+If something extra seems needed, **ask Almir first** and name what it costs. Never write it in on your own.
+
+Why (Almir 2026-12-21): a sentence Claude put into the foundation's contribution deed ("a copy of which the
+Contributor has given to the Foundation") made the lawyer demand Kei's signed 83(b) copy, a new chase nobody had asked
+for. "Stop adding unnecessary shit … this just cost me work and money."
+
 # Answer first — details below the line
 
 The scope of my answer is set by the scope of your question. Not by what I happen to know.
