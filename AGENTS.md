@@ -69,6 +69,7 @@ When waiting on a long job (an experiment run, a Codex/Fable review, a build), w
 | Reverse-engineering legacy code | [how-to-reverse-engineer.md](how-to-reverse-engineer.md) |
 | Validating parity with a legacy system | [how-to-shadow-replay.md](how-to-shadow-replay.md) |
 | Running a Ralph project (autonomous loop over multiple specs) | [how-to-ralph-project.md](how-to-ralph-project.md) |
+| Building a product feature by feature against a market (feature database → tickets → agents → docs and videos) | [how-to-software-factory.md](how-to-software-factory.md) |
 
 Reference (read when needed):
 - [spec-anchored.md](spec-anchored.md) — spec vs finding vs ADR, documentation structure
