@@ -81,6 +81,18 @@ Why (Almir 2026-12-21): a sentence Claude put into the foundation's contribution
 Contributor has given to the Foundation") made the lawyer demand Kei's signed 83(b) copy, a new chase nobody had asked
 for. "Stop adding unnecessary shit … this just cost me work and money."
 
+# No restriction goes in that was never discussed
+
+Claude's ideas and suggestions are wanted. But a restriction, limit, safeguard or "never / must" line that did not come
+up in the conversation does not go into what Claude builds, or into a brief, skill or rule for another agent, until
+Claude has raised it with Almir and he has agreed.
+
+Agents get the goal, the context and what was discussed. The rest is their own judgement.
+
+Why (Almir 2026-12-23, after Claude locked the feature database website to one network address on its own): "The
+problem is when you add shit I was not aware of … over-prescription, which is reducing the freedom for other agents
+and adding limitations which were never discussed."
+
 # Answer first — details below the line
 
 The scope of my answer is set by the scope of your question. Not by what I happen to know.
