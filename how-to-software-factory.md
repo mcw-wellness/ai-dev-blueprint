@@ -68,8 +68,15 @@ In doubt the product manager asks Fable and GPT Astra, not the owner.
   elsewhere, related features, a sidebar with search. All text in the site's translation structure.
 - **Agents work in worktrees, on their own branch**, and report numbers they ran themselves. The product manager
   re-runs the tests before merging.
+- **Done means live.** The feature's page is published on the product's public website, listed in its help index,
+  and checked there: the page opens, the video plays from its URL. A page that exists only in a branch or a build
+  does not count.
+- **Done means translated.** Page, captions and voice-over exist in every language of the project's language list.
+  Each project states its list (VendID PMS: English, German, Italian, Spanish, Portuguese; Practice Vault: the same
+  plus Croatian). Who decided: Almir, 2026-12-23, after Practice Vault had 34 help pages in English only.
 - **A feature is done** when it is merged with unit tests and an end-to-end test, reviewed, its ticket updated, and
-  its page shows video with voice-over, screenshots and explanation.
+  its page shows video with voice-over, screenshots and explanation, live on the website and in every language of
+  the project's list.
 
 ## What stays with the owner
 
