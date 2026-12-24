@@ -77,6 +77,18 @@ In doubt the product manager asks Fable and GPT Astra, not the owner.
 - **A feature is done** when it is merged with unit tests and an end-to-end test, reviewed, its ticket updated, and
   its page shows video with voice-over, screenshots and explanation, live on the website and in every language of
   the project's list.
+- **A feature gets a feature branch with its Jira ticket in the name** (`feat/VAULT-103-passkeys`). A branch for
+  anything else without a ticket needs Almir's approval.
+- **Done ends with closing.** Whoever opened the branch finishes it: merged, pushed, deployed, the feature's status
+  updated in the feature database, the Jira ticket closed, the worktree removed, the local and the remote branch
+  deleted. A fix or documentation ticket closes the same way, with only the parts of „a feature is done" that apply
+  to it.
+- **A daily sweep cleans up old worktrees and branches**: it removes the ones whose work is merged and that hold no
+  uncommitted files, and names the rest.
+
+  Who decided: Almir, 2026-12-24, after one machine held 56 worktrees, 31 of them finished work nobody had removed,
+  and about a third of the branches had no ticket in their name: „I want to reduce the number of open branches and
+  work trees".
 
 ## What stays with the owner
 
