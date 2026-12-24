@@ -157,6 +157,42 @@ class Browser(unittest.TestCase):
             req = json.loads((home / ".claude" / "switch-requests" / "ttys001").read_text())
             self.assertEqual((req["target"], req["keep_active"]), ("example2", True))
 
+    def test_a_browser_restart_starts_claude_with_the_browser_switched_on(self):
+        cmd, _ = switch.resume_exec(Path("/h"), "example", "s1", {"PATH": "/bin"}, chrome=True)
+        self.assertEqual(cmd[-3:], ["--chrome", "--resume", "s1"])
+
+    def _request_on_the_browser_profile(self, home, args):
+        (home / ".claude-example2" / "sessions").mkdir(parents=True)
+        session = {"pid": 300, "sessionId": "s1", "cwd": "/work"}
+        env = {"CLAUDE_SESSION_WRAPPED": "1", "CLAUDE_CONFIG_DIR": str(home / ".claude-example2")}
+        with mock.patch.object(switch.Path, "home", return_value=home), \
+                mock.patch.dict(switch.os.environ, env, clear=True), \
+                mock.patch.object(switch, "find_session", return_value=session), \
+                mock.patch.object(switch, "ps", side_effect=lambda f, p: args if f == "args" else "ttys001"), \
+                mock.patch.object(switch.os, "kill"), \
+                mock.patch.object(switch.subprocess, "Popen"):
+            switch.request("example2", keep_active=True)
+
+    def test_on_the_browser_profile_without_the_browser_it_restarts_in_place(self):
+        with tempfile.TemporaryDirectory() as d:
+            self._request_on_the_browser_profile(Path(d), "claude --verbose --resume s0")
+            req = json.loads((Path(d) / ".claude" / "switch-requests" / "ttys001").read_text())
+            self.assertEqual((req["target"], req["in_place"]), ("example2", True))
+
+    def test_on_the_browser_profile_with_the_browser_on_it_says_so_and_does_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(SystemExit) as e:
+                self._request_on_the_browser_profile(Path(d), "claude --verbose --chrome --resume s0")
+            self.assertIn("already", str(e.exception))
+            self.assertFalse((Path(d) / ".claude" / "switch-requests").exists())
+
+    def test_a_plain_switch_to_the_profile_it_is_on_is_still_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / ".claude-example2").mkdir()
+            with mock.patch.dict(switch.os.environ, {"CLAUDE_CONFIG_DIR": str(Path(d) / ".claude-example2")}, clear=True):
+                with self.assertRaises(SystemExit):
+                    switch.request("example2")
+
     def test_request_carries_keep_active(self):
         with tempfile.TemporaryDirectory() as d:
             f = switch.write_request(Path(d), "ttys001", "example", "s1", "/work", keep_active=True)

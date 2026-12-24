@@ -22,7 +22,9 @@ action of the turn: nothing after it gets done.
 - Which profile it is: one name in `~/.claude/browser-profile`. No file → the script stops and says so.
 - Plain `claude` keeps opening what it opened before; only this window moves. (`/switch <profile>` is different:
   it also makes the target the profile plain `claude` opens next.)
-- "this session is already on …" means the window is on the browser profile. If the browser tools still do not
+- The restart always starts Claude with the browser switched on (`--chrome`), whatever the profile's own setting. On
+  the browser profile in a window without the browser, `/browser` restarts it in place with it.
+- "this session is already on … with the browser switched on" means there is nothing to restart. If the browser tools still do not
   connect, it is the extension, not the profile: the `chrome-troubleshooting` skill.
 - Back to where the window came from: `/switch <profile>`.
 

@@ -67,13 +67,14 @@ def browser_profile(home: Path):
     return name
 
 
-def write_request(home: Path, tty, target, sid, cwd, now=None, keep_active=False):
+def write_request(home: Path, tty, target, sid, cwd, now=None, keep_active=False, in_place=False):
     """Ask the claude-session wrapper of terminal tab `tty` to resume `sid` on `target`."""
     if not tty or tty == "??":
         raise SystemExit("this Claude has no terminal tab, so nothing can restart it in place")
     f = home / ".claude" / "switch-requests" / tty
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps({"target": target, "sid": sid, "cwd": cwd, "keep_active": keep_active,
+                             "in_place": in_place,
                              "at": time.time() if now is None else now}))
     return f
 
@@ -100,34 +101,44 @@ def resume_env(env):
     return {k: v for k, v in env.items() if k not in drop}
 
 
-def resume_exec(home: Path, target, sid, env):
+def resume_exec(home: Path, target, sid, env, chrome=False):
     """claude-session + the real binary with the target's profile: no colour change, no router race."""
     env = resume_env(env)
     if target != "default":
         env |= {"CLAUDE_CONFIG_DIR": str(home / f".claude-{target}"), "CLAUDE_INSTANCE": target}
     cmd = [str(SESSION), str(home / ".local" / "bin" / "claude"),
-           "--dangerously-skip-permissions", "--verbose", "--resume", sid]
+           "--dangerously-skip-permissions", "--verbose", *(["--chrome"] if chrome else []), "--resume", sid]
     return cmd, env
 
 
 def request(target, keep_active=False):
     config = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
     current = config.name.removeprefix(".claude-") if config.name != ".claude" else "default"
-    if target == current:
+    in_place = target == current
+    if in_place and not keep_active:
         raise SystemExit(f"this session is already on {target}")
     target_dir = Path.home() / (".claude" if target == "default" else f".claude-{target}")
     if not target_dir.is_dir():
         raise SystemExit(f"no profile {target_dir}")
     s = find_session(os.getppid(), lambda p: int(ps("ppid", p) or 0), lambda p: ps("comm", p),
                      config / "sessions")
+    # /browser on the browser profile: a window started without the browser (a profile where Claude in Chrome was
+    # never switched on) is restarted in place with it (Almir 2026-12-24: the first /browser landed without it).
+    if in_place and "--chrome" in (ps("args", s["pid"]) or "").split():
+        raise SystemExit(f"this session is already on {target} with the browser switched on")
     if os.environ.get("CLAUDE_SESSION_WRAPPED") != "1":
+        if in_place:
+            raise SystemExit("this window's Claude was not started through claude-session, so nothing would "
+                             "restart it. Type /exit, then run:\n  "
+                             f"cd {shlex.quote(s['cwd'])} && claude-{target} --chrome --resume {s['sessionId']}")
         prepare_resume(Path.home(), target, s["sessionId"])  # copied now, so the by-hand resume finds it
         activate(Path.home(), {"target": target, "keep_active": keep_active})
         raise SystemExit("this window's Claude was not started through claude-session, so nothing would "
                          "restart it. The conversation is already copied. Type /exit, then run:\n  "
                          f"cd {shlex.quote(s['cwd'])} && " + shlex.join(resume_command(target, s["sessionId"])))
     os.kill(s["pid"], 0)  # fails loud now if we may not signal Claude, instead of silently later
-    write_request(Path.home(), ps("tty", s["pid"]), target, s["sessionId"], s["cwd"], keep_active=keep_active)
+    write_request(Path.home(), ps("tty", s["pid"]), target, s["sessionId"], s["cwd"], keep_active=keep_active,
+                  in_place=in_place)
     subprocess.Popen(["/bin/sh", "-c", f"sleep {KILL_DELAY_S}; kill -TERM {s['pid']}"],
                      start_new_session=True, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -136,10 +147,12 @@ def request(target, keep_active=False):
 
 def resume(req_file):
     req = take_request(Path(req_file))
-    prepare_resume(Path.home(), req["target"], req["sid"], move=True)  # Claude has ended: move the chat over
+    if not req.get("in_place"):
+        prepare_resume(Path.home(), req["target"], req["sid"], move=True)  # Claude has ended: move the chat over
     activate(Path.home(), req)
     os.chdir(req["cwd"])
-    cmd, env = resume_exec(Path.home(), req["target"], req["sid"], os.environ)
+    # A /browser restart (keep_active) always starts with the browser, whatever the profile's own setting is.
+    cmd, env = resume_exec(Path.home(), req["target"], req["sid"], os.environ, chrome=bool(req.get("keep_active")))
     os.execve(cmd[0], cmd, env)
 
 
