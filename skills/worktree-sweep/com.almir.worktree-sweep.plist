@@ -5,9 +5,9 @@
   <key>Label</key><string>com.almir.worktree-sweep</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/bin/bash</string>
-    <string>-lc</string>
-    <string>exec "$HOME/.claude/skills/worktree-sweep/daily.sh"</string>
+    <string>/usr/bin/env</string>
+    <string>python3</string>
+    <string>__HOME__/.claude/skills/worktree-sweep/daily.py</string>
   </array>
   <key>EnvironmentVariables</key>
   <dict>

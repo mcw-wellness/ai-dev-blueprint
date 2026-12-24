@@ -64,12 +64,12 @@ A `NOT removed` line means something changed between the report and the removal.
 
 ## The daily run
 
-`daily.sh` runs the sweep with `--remove` and writes the report to `~/Library/Logs/worktree-sweep/<date>.txt`
+`daily.py` runs the sweep with `--remove` and writes the report to `~/Library/Logs/worktree-sweep/<date>.txt`
 (`latest.txt` points to the newest). Install on a machine, once:
 
 ```bash
 ln -sf ~/Documents/GitHub/mcw-wellness/ai-dev-blueprint/skills/worktree-sweep ~/.claude/skills/worktree-sweep
-cp ~/.claude/skills/worktree-sweep/com.almir.worktree-sweep.plist ~/Library/LaunchAgents/
+sed "s#__HOME__#$HOME#" ~/.claude/skills/worktree-sweep/com.almir.worktree-sweep.plist > ~/Library/LaunchAgents/com.almir.worktree-sweep.plist
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.almir.worktree-sweep.plist     # every day at 06:30
 launchctl kickstart gui/$(id -u)/com.almir.worktree-sweep                                   # run it once now
 ```
