@@ -83,8 +83,9 @@ In doubt the product manager asks Fable and GPT Astra, not the owner.
   updated in the feature database, the Jira ticket closed, the worktree removed, the local and the remote branch
   deleted. A fix or documentation ticket closes the same way, with only the parts of „a feature is done" that apply
   to it.
-- **A daily sweep cleans up old worktrees and branches**: it removes the ones whose work is merged and that hold no
-  uncommitted files, and names the rest.
+- **A daily sweep cleans up old worktrees and branches**: the `worktree-sweep` skill
+  ([skills/worktree-sweep](skills/worktree-sweep/SKILL.md)) removes worktrees that lose no work and were not touched
+  for 24 hours, deletes merged local branches, and names the rest with their ticket.
 
   Who decided: Almir, 2026-12-24, after one machine held 56 worktrees, 31 of them finished work nobody had removed,
   and about a third of the branches had no ticket in their name: „I want to reduce the number of open branches and
