@@ -14,6 +14,7 @@ Each file is a focused rulebook that can be loaded on demand. Drop the whole thi
 ### Machine & personal config (auto-loaded via `AGENTS.md`)
 - [`setup.md`](setup.md) — multi-machine paths, multi-instance Claude Code + Codex layout, MCP servers
 - [`how-to-profiles.md`](how-to-profiles.md) — recreate all Claude/Codex profiles on a new machine (launchers, per-profile settings, review policy)
+- [`how-to-cloud-agent.md`](how-to-cloud-agent.md) — the cloud agent box on the private tailnet: connect, how it is set up, the agents' browser
 - [`codex-review-policy.md`](codex-review-policy.md) — the Codex-side review chain (synced into each Codex home)
 - [`preferences.md`](preferences.md) — Git workflow, memory preferences
 

@@ -86,6 +86,7 @@ Reference (read when needed):
 - [spec-anchored.md](spec-anchored.md) — spec vs finding vs ADR, documentation structure
 - [tool-usage.md](tool-usage.md) — which AI for which task
 - [how-to-profiles.md](how-to-profiles.md) — recreate all Claude/Codex profiles on a new machine
+- [how-to-cloud-agent.md](how-to-cloud-agent.md) — the cloud agent box on the private tailnet: connect, how it is set up, the agents' browser
 - [codex-review-policy.md](codex-review-policy.md) — the Codex-side review chain (synced into each Codex home)
 - [philosophy.md](philosophy.md) — the *why* behind the principles
 
