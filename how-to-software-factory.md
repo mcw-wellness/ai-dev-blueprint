@@ -68,6 +68,8 @@ In doubt the product manager asks Fable and GPT Astra, not the owner.
   elsewhere, related features, a sidebar with search. All text in the site's translation structure.
 - **Agents work in worktrees, on their own branch**, and report numbers they ran themselves. The product manager
   re-runs the tests before merging.
+- **On the cloud box: one agent per Jira ticket**, wound down and deleted when the ticket is finished
+  ([how-to-cloud-agent.md](how-to-cloud-agent.md), „Work on the box").
 - **Done means live.** The feature's page is published on the product's public website, listed in its help index,
   and checked there: the page opens, the video plays from its URL. A page that exists only in a branch or a build
   does not count.

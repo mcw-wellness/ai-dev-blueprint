@@ -27,14 +27,16 @@ ssh <box> 'cd ~/work && git status'   # one command
 ```
  Mac (Almir)  ──── tailnet ────►  cloud box  (device tagged for agent boxes)
       ▲                               │
-      └────── only the Mac ◄──────────┘      PCs, phones, kiosks: not reachable from the box
+      └── only the Mac and the work Mac ◄──┘      PCs, phones, kiosks: not reachable from the box
 ```
 
 - **Tailscale on the box, as a tagged device.** A tagged device belongs to the tailnet, not to a person, so its key
   does not expire and the box stays reachable without a new sign-in.
 - **One-way reach.** In the tailnet's access policy (Tailscale admin console → Access controls) Almir's devices
-  reach everything, as before; the box's tag reaches only the Mac, on every port. A further device for the box is
-  added to the destination list of that grant.
+  reach everything, as before; the box's tag reaches only the Mac and the work Mac, on every port. A further device
+  for the box is added to the destination list of that grant.
+- **From the box to the work Mac:** `ssh work-mac` on the box, with the box's own key (accepted on the work Mac; the
+  notes next to the keys say how to revoke it).
 - **Two users.** Almir's own user for his work, without sudo and without access to the admin user's home folder; the
   admin user for everything that belongs to the account's owner.
 - **Login key:** the Mac's own ssh key; the short names are blocks in `~/.ssh/config`:
@@ -78,6 +80,25 @@ accounts and their short names: the private file.
   view. The limit belongs to the account, so the Mac and the box draw from the same one.
 - **A switch** takes effect on the next message of a running session. The setting `claude.disableAccountDialog` is
   on, so an unattended session is not stopped by „This session belongs to another account" after a switch.
+- **Automatic switching** runs as a service of Almir's user (`cswap-auto.service`, a systemd user unit, starts with
+  the box): every 60 seconds it looks at the active account, and at 90% of its 5-hour, weekly or Fable limit it moves
+  to the account with the most left. What it did: `journalctl --user -u cswap-auto`.
+
+## Work on the box: one agent per Jira ticket
+
+Work is given to the box ticket by ticket. As a rule of thumb, one agent per Jira ticket: the agent gets the ticket's
+key and works in that ticket's worktree and branch, named after the key as everywhere
+([how-to-software-factory.md](how-to-software-factory.md), „A feature gets a feature branch with its Jira ticket in
+the name"). When the ticket is finished, the agent is wound down and what it used is deleted: session stopped, worktree
+removed, branch deleted („Done ends with closing", same playbook).
+
+- **Nothing is special in the cloud.** The agent follows the same playbooks as on the Mac: spec, tests first,
+  end-to-end test in Playwright, tour, recorded video.
+- **Where the tests run.** Playwright and small tests run on the box; Chromium with video recording works for Almir's
+  user. Heavy runs go to the work Mac, as [setup.md](setup.md) says; from the box that is `ssh work-mac`.
+
+Who decided: Almir, 2026-12-24: „we assign them based on Jira task ID … in the cloud, in general, as a rule of thumb,
+we should have one agent per ticket. Once this ticket is finished, we wind it down, delete".
 
 ## Take the box off again
 
