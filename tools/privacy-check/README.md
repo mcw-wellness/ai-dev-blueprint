@@ -42,7 +42,19 @@ From then on `.githooks/pre-commit` runs the check before every commit.
 | `deny.txt` | private repository | one term per line, any case, whole words (a hyphen, slash or underscore next to a term counts as a word edge); `re:<pattern>` is a regular expression used as written; `#` starts a comment line |
 | `allow.txt` | this folder | exact strings that may appear |
 
-`package-lock.json` and `node_modules/` are not scanned. `--all` skips binary files.
+`package-lock.json` files and `node_modules/` folders are not scanned, and neither are binary files.
+
+## How the commit check reads a commit
+
+- Only the lines a commit adds count, so old content does not block new work. A renamed file counts as new.
+- It asks git for the diff of one file at a time and never reads the diff's file headers, so git's own settings, odd
+  file names or content that looks like a header cannot hide a line.
+- `allow.txt` is read as the commit will contain it: a value allowed only in the working tree does not count.
+- Letters with accents match however they were typed.
+
+These came out of a Codex review on 2026-12-24 (each has a test in `Hardening`). Left as they are: an address with a
+quoted name part (`"a b"@firm.at`), `ß` against `SS`, and two harmless false alarms (`logo@2x.png`, a number written
+`+10000000`): add those to `allow.txt` when they come up.
 
 Tests: `python3 -m unittest test_privacy_check.py` in this folder.
 

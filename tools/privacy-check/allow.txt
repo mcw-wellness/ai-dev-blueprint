@@ -9,3 +9,9 @@ t@example.com
 4366011111@s.whatsapp.net
 120363000000@g.us
 99887766@lid
+dev@firm.at
+99887766@lid.com
++1-202-555-0147
++1 (202) 555-0147
+logo@2x.png
++10000000

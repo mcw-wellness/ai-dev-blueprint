@@ -103,5 +103,85 @@ class Git(unittest.TestCase):
         self.assertEqual([(h.path, h.line) for h in found], [("a.md", 2)])
 
 
+class Hardening(unittest.TestCase):
+    """Ways past the check that the Codex review of 2026-12-24 found."""
+
+    def staged(self, files, before=None, config=()):
+        d, run = Git().repo()
+        for key, value in config:
+            run("config", key, value)
+        if before:
+            for name, data in before.items():
+                (d / name).parent.mkdir(parents=True, exist_ok=True)
+                (d / name).write_bytes(data)
+            run("add", "."); run("commit", "-qm", "old")
+        for name, data in files.items():
+            (d / name).parent.mkdir(parents=True, exist_ok=True)
+            (d / name).write_bytes(data)
+        run("add", ".")
+        return d, run, [(h.path, h.line, h.match) for h in pc.scan_staged(d, DENY, ALLOW)]
+
+    def test_git_prefix_settings_do_not_switch_the_check_off(self):
+        for key in ("diff.noprefix", "diff.mnemonicPrefix"):
+            _, _, found = self.staged({"notes.md": b"dev@firm.at\n"}, config=[(key, "true")])
+            self.assertEqual(found, [("notes.md", 1, "dev@firm.at")], key)
+
+    def test_an_added_line_starting_with_two_plus_signs_does_not_hide_the_rest(self):
+        _, _, found = self.staged({"a.md": b"++ Heading\n<dev@firm.at>\n"})
+        self.assertEqual(found, [("a.md", 2, "dev@firm.at")])
+
+    def test_a_file_name_git_would_quote_is_scanned(self):
+        _, _, found = self.staged({'a"b \u00e4.md': b"dev@firm.at\n"})
+        self.assertEqual(found, [('a"b \u00e4.md', 1, "dev@firm.at")])
+
+    def test_text_after_a_bare_carriage_return_is_scanned(self):
+        _, _, found = self.staged({"a.md": b"first\r<dev@firm.at>\n"})
+        self.assertEqual([(p, m) for p, _, m in found], [("a.md", "dev@firm.at")])
+
+    def test_a_renamed_file_is_scanned_under_its_new_name(self):
+        d, run = Git().repo()
+        (d / "old.md").write_text("Acme Corp\n" * 30)
+        run("add", "."); run("commit", "-qm", "old")
+        run("mv", "old.md", "new.md")
+        self.assertEqual({(h.path, h.kind) for h in pc.scan_staged(d, DENY, ALLOW)}, {("new.md", "name")})
+
+    def test_only_whole_path_parts_are_left_out(self):
+        _, _, found = self.staged({"docs/package-lock.json.md": b"dev@firm.at\n", "old-node_modules/c.txt": b"dev@firm.at\n",
+                                   "node_modules/x/c.txt": b"dev@firm.at\n", "web/package-lock.json": b"dev@firm.at\n"})
+        self.assertEqual(sorted(p for p, _, _ in found), ["docs/package-lock.json.md", "old-node_modules/c.txt"])
+
+    def test_a_value_allowed_only_in_the_working_tree_does_not_count(self):
+        d, run = Git().repo()
+        (d / "allow.txt").write_text("x@y.com\n")
+        run("add", "."); run("commit", "-qm", "old")
+        (d / "allow.txt").write_text("x@y.com\n" "dev@firm.at\n")  # not staged
+        self.assertEqual(pc.staged_allow(d, "allow.txt"), {"x@y.com"})
+        run("add", "allow.txt")
+        self.assertEqual(pc.staged_allow(d, "allow.txt"), {"x@y.com", "dev@firm.at"})
+
+    def test_an_address_that_starts_like_an_allowed_whatsapp_id_is_still_a_hit(self):
+        self.assertEqual(hits("99887766@lid.com", allow={"99887766@lid"}), [(1, "e-mail", "99887766@lid.com")])
+
+    def test_an_address_at_a_domain_with_non_ascii_letters_is_a_hit(self):
+        self.assertEqual(hits("dev@b\u00fccher.de"), [(1, "e-mail", "dev@b\u00fccher.de")])
+
+    def test_phone_numbers_with_hyphens_and_brackets_are_hits(self):
+        self.assertEqual(hits("call +1-202-555-0147"), [(1, "phone", "+1-202-555-0147")])
+        self.assertEqual(hits("call +1 (202) 555-0147"), [(1, "phone", "+1 (202) 555-0147")])
+
+    def test_digits_that_follow_a_phone_number_do_not_hide_it(self):
+        self.assertEqual(hits("+43 660 1234567 2026 12 24"), [(1, "phone", "+43 660 1234567")])
+
+    def test_a_term_written_with_combining_accents_is_a_hit(self):
+        deny = pc.parse_deny("Jos\u00e9 Corp")
+        self.assertEqual(hits("for Jose\u0301 Corp", deny=deny), [(1, "name", "Jos\u00e9 Corp")])
+
+    def test_a_very_long_line_is_scanned_in_linear_time(self):
+        import time
+        start = time.monotonic()
+        self.assertEqual(hits("a" * 400_000), [])
+        self.assertLess(time.monotonic() - start, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
