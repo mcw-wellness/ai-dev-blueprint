@@ -22,7 +22,12 @@ Codex primary/secondary windows, credits, extra usage).
 ## Answering
 
 - Answer the question asked from the output — don't paste the whole dump. A table per product
-  (profile · account · used % · resets · login expiry) is usually right.
+  (profile · account · plan · used % · resets · login expiry) is usually right.
+- **Every table of accounts has a plan column**: the kind and size of the account, from the end of the profile's
+  first line in the output (`max · default_claude_max_20x` → „Max 20x", `team · default_claude_max_5x` →
+  „Team, Max 5x", Codex `pro` → „Pro"). A plan name that does not say its size is shown as the script prints it.
+  Profiles without numbers (expired token) get it too. Why (Almir 2026-12-24, after a usage table without it):
+  „when you show me the accounts like this show me also the size / type of account".
 - Surface what needs action: a limit ≥ 90% or reached, an expired or missing login, a login
   expiring within a week.
 - Point out profiles that share one account (same email) — they share one quota, so "switching
