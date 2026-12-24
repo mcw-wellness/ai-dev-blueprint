@@ -50,7 +50,7 @@ The blueprint is designed to be cloned to the **same path relative to `~`** on e
 
 ```bash
 # 1. Clone the blueprint (same relative path on every machine)
-git clone git@github.com:kaza/ai-dev-blueprint ~/Documents/GitHub/ai-dev-blueprint
+git clone git@github.com:mcw-wellness/ai-dev-blueprint ~/Documents/GitHub/ai-dev-blueprint
 
 # 2. Point ~/.claude/CLAUDE.md at the blueprint's AGENTS.md
 echo '@~/Documents/GitHub/ai-dev-blueprint/AGENTS.md' > ~/.claude/CLAUDE.md
@@ -63,12 +63,27 @@ done
 
 `AGENTS.md` already `@`-imports `setup.md`, `preferences.md`, and the playbook links, so those load automatically — no per-file symlinks needed for the `.md` playbooks.
 
+### Private details: a second, private repository
+
+This repository is public, so it carries no addresses, phone numbers, company names, people's names or account IDs.
+Those live in a private repository cloned next to it, loaded by a second line in `~/.claude/CLAUDE.md`:
+
+```bash
+# 4. Load the private file (your own private repository; the path below is the owner's)
+echo '@~/Documents/GitHub/kaza/ai-private/private.md' >> ~/.claude/CLAUDE.md
+
+# 5. Switch on the commit check that keeps private details out of this repository
+git -C ~/Documents/GitHub/ai-dev-blueprint config core.hooksPath .githooks
+```
+
+The check and its lists: [`tools/privacy-check/README.md`](tools/privacy-check/README.md).
+
 ### Multi-instance (if you run more than one Claude Code account on the same machine)
 
 See [`setup.md`](setup.md) for the convention. In short, per-instance config dirs (`~/.claude-<name>/`) symlink `CLAUDE.md`, `skills/`, `plugins/`, `chrome/` back to the default `~/.claude/`:
 
 ```bash
-for instance in eventus tcp almir; do
+for instance in work client almir; do
   for item in CLAUDE.md skills plugins chrome; do
     ln -sf ~/.claude/$item ~/.claude-$instance/$item
   done
@@ -111,7 +126,7 @@ Per-project specs, ADRs, and experiments use the other starters in [project-leve
 
 Every material finding from any reviewer is either fixed or explicitly rejected with a written rationale. That loop is what makes this different from "just let one model do it."
 
-Codex reviews through a slightly different chain than Claude (it routes Claude reviews read-only through `claude-eventus` and also lands on Fable as arbiter) — see [`codex-review-policy.md`](codex-review-policy.md).
+Codex reviews through a slightly different chain than Claude (it routes Claude reviews read-only through the review profile and also lands on Fable as arbiter) — see [`codex-review-policy.md`](codex-review-policy.md).
 
 ## License
 

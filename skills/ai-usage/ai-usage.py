@@ -160,7 +160,7 @@ def weekly_percent(d: Path):
 
 
 def weekly_line(readings) -> str:
-    """[(profile, percent | None, mark | None)] → 'wk: vvs 42% · tcp 88% ⚠️ (429, from 10:08) · almir ?'. Profiles
+    """[(profile, percent | None, mark | None)] → 'wk: vox 42% · tux 88% ⚠️ (429, from 10:08) · almir ?'. Profiles
     without a login are left out by the caller; None means logged in but unreadable now."""
     parts = []
     for name, pct, stale in readings:
@@ -180,7 +180,7 @@ def switch_hint(rows, current):
     """rows: [{profile, org, account, session (5-hour % or None), stale (ask_once's mark), full}] → the current
     profile's 5-hour % with its mark, and the freshest profile to /switch to: any company (Almir 2026-12-10: they
     all belong together), another account (two profiles on one account share one limit), readable, fresher than
-    the current one, and with no limit used up (Almir 2026-12-13: eventus2 was offered at 5-hour 0% with its
+    the current one, and with no limit used up (Almir 2026-12-13: example2 was offered at 5-hour 0% with its
     weekly limit at 100%)."""
     me = next((r for r in rows if r["profile"] == current), None)
     hint = {"profile": current, "session": me["session"] if me else None, "stale": me["stale"] if me else None,

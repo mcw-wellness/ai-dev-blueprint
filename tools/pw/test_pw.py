@@ -29,17 +29,17 @@ class PasswordFromStdin(unittest.TestCase):
 
 
 class FindItem(unittest.TestCase):
-    ITEMS = [{"id": "1", "name": "hello@spaetitogo.at"}, {"id": "2", "name": "hello@spaetitogo.at-old"}]
+    ITEMS = [{"id": "1", "name": "hello@example.com"}, {"id": "2", "name": "hello@example.com-old"}]
 
     def test_exact_name_only(self):
-        self.assertEqual(pw.find_item(self.ITEMS, "hello@spaetitogo.at")["id"], "1")
+        self.assertEqual(pw.find_item(self.ITEMS, "hello@example.com")["id"], "1")
 
     def test_missing_is_none(self):
         self.assertIsNone(pw.find_item(self.ITEMS, "nope"))
 
     def test_duplicate_is_loud(self):
         with self.assertRaises(SystemExit):
-            pw.find_item(self.ITEMS + [{"id": "3", "name": "hello@spaetitogo.at"}], "hello@spaetitogo.at")
+            pw.find_item(self.ITEMS + [{"id": "3", "name": "hello@example.com"}], "hello@example.com")
 
 
 class NewItem(unittest.TestCase):

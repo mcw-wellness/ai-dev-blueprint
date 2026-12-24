@@ -19,7 +19,7 @@ three variables: **tool**, **name/home**, **terminal colour**.
 
 ### Claude Code — named instances + default
 
-My own profiles (names, accounts, colours, per-profile settings) are in a private file, not in this public repo: `~/Documents/GitHub/kaza/documents/-ai-setup/profiles.md`.
+My own profiles (names, accounts, colours, per-profile settings) are in a private file, not in this public repo; the private file (`~/Documents/GitHub/kaza/ai-private/private.md`) says where.
 One colour per profile: colour = identity.
 
 | Name | Launcher | Config home (`CLAUDE_CONFIG_DIR`) | Account | Colour (hex / 16-bit RGB) |
@@ -162,7 +162,7 @@ encode. Keep both in sync from the blueprint:
 - **Claude** reviews with **GPT Astra (Codex) + Fable + CodeRabbit** (+ optional Cursor), and a **separate
   Fable session arbitrates**. Gemini is out of reviews (cost, Almir 2026-11-24). Source: `tool-usage.md` / `how-to-review-code.md` (auto-loaded via `AGENTS.md`).
 - **Codex** reviews with **Fable**, runs Claude read-only through the authenticated
-  `claude-eventus` instance using Fable, and **Fable arbitrates (never Opus)**. Source:
+  review profile (named in the private file) using Fable, and **Fable arbitrates (never Opus)**. Source:
   [`codex-review-policy.md`](codex-review-policy.md), symlinked into each `~/.codex*/AGENTS.md`
   (Step 3).
 

@@ -7,7 +7,11 @@ WhatsApp messages from the shell. It's a skill, not an MCP server, so it isn't t
 lives in `ai-dev-blueprint/skills/whatsapp/` (symlinked into `~/.claude/skills/`), and the WhatsApp session
 lives once per machine in `~/.whatsapp/`.
 
-Use cases: read a chat (e.g. Samir's photos for a fine objection), search messages, download media,
+A second account (the business account, since 2026-12-24) gets its own folder, picked with the environment
+variable `WA_HOME` (default `~/.whatsapp/`): its own keys, store, lock and `sent.log`. Every `~/.whatsapp/` path below
+means the folder of the account in use. Which account is for whom: SKILL.md.
+
+Use cases: read a chat (e.g. photos someone sent for a fine objection), search messages, download media,
 send a message Almir has approved.
 
 ## Interface — `wa.mjs <command>`

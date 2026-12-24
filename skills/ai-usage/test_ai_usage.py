@@ -10,14 +10,14 @@ spec.loader.exec_module(au)
 
 class WeeklyLine(unittest.TestCase):
     def test_percent_per_profile_with_a_warning_from_80(self):
-        self.assertEqual(au.weekly_line([("vvs", 42.4, None), ("tcp", 88, None)]), "wk: vvs 42% · tcp 88% ⚠️")
+        self.assertEqual(au.weekly_line([("vox", 42.4, None), ("tux", 88, None)]), "wk: vox 42% · tux 88% ⚠️")
 
     def test_unreadable_profile_is_a_question_mark(self):
         self.assertEqual(au.weekly_line([("almir", None, None)]), "wk: almir ?")
 
     def test_a_refused_account_shows_its_last_known_percent_with_the_mark(self):
-        self.assertEqual(au.weekly_line([("vvs", 42, None), ("tcp", 88, "429, from 10:08")]),
-                         "wk: vvs 42% · tcp 88% ⚠️ (429, from 10:08)")
+        self.assertEqual(au.weekly_line([("vox", 42, None), ("tux", 88, "429, from 10:08")]),
+                         "wk: vox 42% · tux 88% ⚠️ (429, from 10:08)")
 
     def test_no_profiles_is_empty(self):
         self.assertEqual(au.weekly_line([]), "")
@@ -39,19 +39,19 @@ class SwitchHint(unittest.TestCase):
     """Almir 2026-12-10: the current profile's 5-hour %, and from 90% one press to the freshest profile."""
 
     def test_freshest_profile_of_any_company(self):
-        rows = [row("eventus2", 92), row("eventus", 7), row("tcp", 2, org="o2")]
-        self.assertEqual(au.switch_hint(rows, "eventus2"),
-                         {"profile": "eventus2", "session": 92, "stale": None, "switch_to": "tcp", "switch_session": 2})
+        rows = [row("example2", 92), row("example", 7), row("tux", 2, org="o2")]
+        self.assertEqual(au.switch_hint(rows, "example2"),
+                         {"profile": "example2", "session": 92, "stale": None, "switch_to": "tux", "switch_session": 2})
 
     def test_a_profile_on_the_same_account_is_no_way_out(self):
-        # default and eventus2 are both akazazic@: they share one 5-hour limit.
-        rows = [row("eventus2", 95, account="a"), row("default", 95, account="a"), row("eventus", 40)]
-        self.assertEqual(au.switch_hint(rows, "eventus2")["switch_to"], "eventus")
+        # default and example2 are both akazazic@: they share one 5-hour limit.
+        rows = [row("example2", 95, account="a"), row("default", 95, account="a"), row("example", 40)]
+        self.assertEqual(au.switch_hint(rows, "example2")["switch_to"], "example")
 
     def test_a_profile_with_a_used_up_limit_is_no_way_out(self):
-        # Almir 2026-12-13: the button offered eventus2 (5-hour 0%) while its weekly limit was at 100%.
-        rows = [row("vvs", 95), row("eventus2", 0, full=True), row("eventus", 40)]
-        self.assertEqual(au.switch_hint(rows, "vvs")["switch_to"], "eventus")
+        # Almir 2026-12-13: the button offered example2 (5-hour 0%) while its weekly limit was at 100%.
+        rows = [row("vox", 95), row("example2", 0, full=True), row("example", 40)]
+        self.assertEqual(au.switch_hint(rows, "vox")["switch_to"], "example")
 
     def test_limits_used_up_are_found_in_any_window_of_the_account(self):
         usage = {"limits": [{"kind": "session", "percent": 0}, {"kind": "weekly_all", "percent": 63},
@@ -62,20 +62,20 @@ class SwitchHint(unittest.TestCase):
         self.assertFalse(au.any_limit_full({"limits": [{"kind": "session", "percent": 99.4}]}))
 
     def test_unreadable_profiles_are_skipped(self):
-        rows = [row("eventus2", 95), row("eventus", None)]
-        self.assertIsNone(au.switch_hint(rows, "eventus2")["switch_to"])
+        rows = [row("example2", 95), row("example", None)]
+        self.assertIsNone(au.switch_hint(rows, "example2")["switch_to"])
 
     def test_no_switch_when_nothing_is_fresher(self):
-        rows = [row("eventus", 20), row("eventus2", 60)]
-        self.assertIsNone(au.switch_hint(rows, "eventus")["switch_to"])
+        rows = [row("example", 20), row("example2", 60)]
+        self.assertIsNone(au.switch_hint(rows, "example")["switch_to"])
 
     def test_a_refused_current_profile_keeps_its_last_known_percent_with_the_mark(self):
-        hint = au.switch_hint([row("vvs", 66, stale="429, from 10:08"), row("tcp", 2)], "vvs")
-        self.assertEqual((hint["session"], hint["stale"], hint["switch_to"]), (66, "429, from 10:08", "tcp"))
+        hint = au.switch_hint([row("vox", 66, stale="429, from 10:08"), row("tux", 2)], "vox")
+        self.assertEqual((hint["session"], hint["stale"], hint["switch_to"]), (66, "429, from 10:08", "tux"))
 
     def test_current_profile_unknown_gives_no_percent(self):
-        self.assertEqual(au.switch_hint([row("eventus", 20)], "vvs"),
-                         {"profile": "vvs", "session": None, "stale": None, "switch_to": None, "switch_session": None})
+        self.assertEqual(au.switch_hint([row("example", 20)], "vox"),
+                         {"profile": "vox", "session": None, "stale": None, "switch_to": None, "switch_session": None})
 
 
 class AskOnce(unittest.TestCase):

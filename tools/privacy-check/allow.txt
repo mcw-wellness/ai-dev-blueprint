@@ -1,0 +1,11 @@
+# Made-up values that tests and examples may contain. One per line, exact.
+x@y.com
+someone@firm.at
+t@example.com
++43 660 1234567
++436601234567
+4366099999@s.whatsapp.net
+436601234567@s.whatsapp.net
+4366011111@s.whatsapp.net
+120363000000@g.us
+99887766@lid

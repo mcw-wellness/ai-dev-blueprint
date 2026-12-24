@@ -3,7 +3,7 @@
 A dropped API connection ends a Claude Code turn, and the session then sits idle until someone
 notices — usually the next morning ([claude-threads#533](https://github.com/anneschuth/claude-threads/issues/533):
 "the fault lasts a second; the loss is the whole night"). This macOS `launchd` agent notices for you.
-Idea adapted from Kei's "never wait blind" rules (2026-11-08); built for Terminal.app, no herdr.
+Idea adapted from a colleague's "never wait blind" rules (2026-11-08); built for Terminal.app, no herdr.
 
 ## What it does
 

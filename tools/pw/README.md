@@ -16,7 +16,7 @@ flowchart LR
 
 | What | Where | Who reads it |
 |---|---|---|
-| All passwords | Bitwarden Free, EU cloud, account **kazazic@gmail.com** (created 2026-12-10) | Claude via `pw`, Almir via app/extension/web |
+| All passwords | Bitwarden Free, EU cloud, the account named in the private file (created 2026-12-10) | Claude via `pw`, Almir via app/extension/web |
 | Bitwarden master password | Each machine's own keystore, entry `bitwarden-master`: macOS login Keychain (service `pw:bitwarden-master`), Windows Credential Manager / Linux Secret Service via Python `keyring` | `pw` only, to unlock the vault |
 | A paper copy of the master password | Almir's drawer | Almir. Bitwarden cannot reset a lost master password: lose it and the vault is gone |
 
@@ -43,12 +43,12 @@ brew install bitwarden-cli
 bw config server https://vault.bitwarden.eu
 ln -sf ~/Documents/GitHub/mcw-wellness/ai-dev-blueprint/tools/pw/pw ~/bin/pw
 pw set bitwarden-master          # Almir pastes or copies the master password once
-BW_PASSWORD="$(pw get bitwarden-master --print)" bw login kazazic@gmail.com --passwordenv BW_PASSWORD
+BW_PASSWORD="$(pw get bitwarden-master --print)" bw login <account e-mail> --passwordenv BW_PASSWORD
 pw list                          # proves it works
 ```
 
-A new device may make Bitwarden e-mail a verification code to kazazic@gmail.com; Claude can read it (IMAP, see
-`setup.md` §Gmail).
+A new device may make Bitwarden e-mail a verification code to that address; Claude can read it (IMAP, see
+the private file, „Mail and Google Workspace").
 
 ### Linux / WSL
 
@@ -72,7 +72,7 @@ bw config server https://vault.bitwarden.eu
 ### Chrome (each of the 9 profiles)
 
 Install the Bitwarden extension from the Chrome Web Store, choose server **bitwarden.eu** on its login screen, log in
-as kazazic@gmail.com. Optional: turn off Chrome's own "Offer to save passwords" in that profile so the two don't compete.
+with the same account. Optional: turn off Chrome's own "Offer to save passwords" in that profile so the two don't compete.
 
 ### Phone (iPhone / Android)
 

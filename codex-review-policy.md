@@ -6,8 +6,9 @@
 *purpose; keep both accurate.*
 
 - Use Fable for architecture, plan, and code reviews. Do not use Gemini for reviews (cost, Almir 2026-11-24).
-- Run every Claude review read-only through the authenticated `claude-eventus`
-  Claude Code instance using Fable.
+- Run every Claude review read-only through the authenticated review profile, the
+  Claude Code instance named under „Codex review profile" in
+  `~/Documents/GitHub/kaza/ai-private/private.md`, using Fable.
 - Use Fable for final review arbitration. Do not use Opus for reviews.
 - For non-trivial code changes, run CodeRabbit locally with
   `coderabbit review --light --committed --base main` as a supplementary review.

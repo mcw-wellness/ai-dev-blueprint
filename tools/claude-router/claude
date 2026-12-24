@@ -9,7 +9,7 @@ REAL="${CLAUDE_ROUTER_REAL:-$HOME/.local/bin/claude}"
 
 state="$HOME/.claude/active-profile"
 if [ ! -f "$state" ]; then
-  echo "claude: no $state. Write a profile name into it (e.g. echo eventus2 > $state) or use /switch." >&2
+  echo "claude: no $state. Write a profile name into it (e.g. echo example2 > $state) or use /switch." >&2
   exit 1
 fi
 p=$(tr -d '[:space:]' < "$state")

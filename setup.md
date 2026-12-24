@@ -19,7 +19,7 @@ Each machine runs multiple Claude Code instances with isolated accounts. The env
 | `<name>` | `claude-<name>` | `~/.claude-<name>/` | one account per instance | one colour per instance |
 | (default) | `claude` | `~/.claude/` or the last-used profile | **Router**: opens the profile in `~/.claude/active-profile`, black background; `/switch` changes it ([tools/claude-router](tools/claude-router/README.md)) | Black |
 
-My own profiles (names, accounts, colours, per-profile settings) are in a private file, not in this public repo: `~/Documents/GitHub/kaza/documents/-ai-setup/profiles.md`.
+My own profiles (names, accounts, colours, per-profile settings) are in a private file, not in this public repo; the private file (`~/Documents/GitHub/kaza/ai-private/private.md`) says where.
 
 Shared across instances (symlinked): `plugins/`, `skills/`, `chrome/`, `CLAUDE.md`.
 Isolated per instance: auth/credentials, sessions, history, project memory, `.claude.json` (MCPs), `settings.json`.
@@ -65,44 +65,18 @@ Perplexity (`perplexity-ask`) was removed 2026-07-02 — Do not re-add it.
 
 Gemini is **not** an MCP. It's the `/gemini` skill (CLI-based), used **only when Almir asks for it** (2026-12-15) — see [tool-usage.md](tool-usage.md). Web research runs on Claude's own web search and GPT Astra. If an old `~/.claude/settings.json` still carries a `mcpServers.gemini` (or `perplexity-ask`) block, remove it — those are stale.
 
-## Google Workspace: mail, Drive, Calendar, Search Console (all profiles)
+## Mail, Drive, Calendar, Search Console (all profiles)
 
-Every account in the software-advantage.com Workspace (its domains spaetitogo.at, own-words.pro, practice-vault.com …)
-goes through **one service account with domain-wide delegation**, no per-mailbox logins (Almir 2026-12-10: „make them
-both running forever", after hello@'s token was revoked by a passkey change and the PMS mail poller went down).
+Claude reaches them without a login per mailbox:
 
-- Service account `claude-mail@careful-isotope-512007-b8.iam.gserviceaccount.com`, client ID `114774066277113882597`.
-- Key: `~/.config/spaetitogo-mail/service-account-claude-mail.json` (chmod 600, never in git, never printed). It opens
-  **every** Workspace mailbox; if it leaks, delete the key in Google Cloud → IAM → Service accounts.
-- Delegated scopes (Admin console → Security → API controls → Domain-wide delegation): `gmail.modify`, `gmail.send`,
-  `gmail.readonly`, `drive.file`, `webmasters.readonly`, `calendar`. A new scope is added there first.
-- Credentials in code: `service_account.Credentials.from_service_account_file(KEY, scopes=[…], subject="<address>")`.
-  Docs: `vending-id-austria/docs/email-access.md`.
+- **Workspace accounts:** one Google service account with domain-wide delegation; the code passes the mailbox as
+  `subject`. A new scope is added in the Admin console first (Security → API controls → Domain-wide delegation). The
+  key file opens **every** mailbox of the Workspace: chmod 600, never in git, never printed.
+- **A private Gmail account outside the Workspace:** IMAP with an app password, read-only (`readonly=True`,
+  `BODY.PEEK`).
 
-| Need | Tool |
-|---|---|
-| Mail of any Workspace address (read + send; send only with Almir's yes) | `vending-id-austria/apps/cli/gmail_cli.py --mailbox <address>` |
-| Drive upload (Markdown/Word → Google Doc, prints the link; sharing stays manual) | `vending-id-austria/apps/cli/drive_cli.py --account <address> upload <file>` |
-| Search Console, calendars, events, read-only mail of almir@ | `kaza/marketing/tool/scripts/google_admin.py` (`mail`, `sites`, `calendars`, `events`) |
-| PMS booking-mail poller (server) | `vendid-pms` app settings `GMAIL_SERVICE_ACCOUNT_JSON`, `GMAIL_MAILBOX` |
-
-```bash
-PY=~/.config/spaetitogo-mail/venv/bin/python; V=~/Documents/GitHub/kaza/vending-id-austria/apps/cli
-$PY $V/gmail_cli.py --mailbox hello@spaetitogo.at inbox --n 10
-$PY $V/drive_cli.py --account almir@software-advantage.com upload plan.md --name "Titel"
-```
-
-### kazazic@gmail.com (private, not in the Workspace)
-
-**IMAP with the Gmail app password** `claude-imap-2026-12` (created 2026-12-10), read-only (`readonly=True`,
-`BODY.PEEK`). Password: `pw get kazazic@gmail.com-imap`; also `GMAIL_APP_PASSWORD` in
-`mcw-wellness/MCW-Practice-Management-Software/.env` and Key Vault `kv-pvlt-shared-prod` secret `gmail-app-password`
-(the Practice Vault back-offices send mail with it; changing it means updating the vault and restarting them). How-to:
-`kaza/documents/-zebra-holding/HOW-TO-ACCESS-GMAIL.md`. Search: `M.uid("SEARCH", "X-GM-RAW", '"newer_than:2d from:x@y.com"')`
-— the whole query in double quotes. Drive and Calendar of this account: through Chrome (`u/0`), no API route.
-
-Why not an MCP: the claude.ai Google Drive / Google Docs connectors need an org owner's approval in the Eventus
-claude.ai org (card shows only „Request"); a local Drive MCP would hit the same Internal-app block as the CLI.
+Which accounts and addresses, the key file, the scopes and the command-line tools: the private file
+(`~/Documents/GitHub/kaza/ai-private/private.md`, „Mail and Google Workspace").
 
 To manage MCPs for a specific instance:
 
@@ -111,3 +85,17 @@ CLAUDE_CONFIG_DIR=~/.claude-<name> claude mcp add <server> ...
 CLAUDE_CONFIG_DIR=~/.claude-<name> claude mcp list
 CLAUDE_CONFIG_DIR=~/.claude-<name> claude mcp remove <server>
 ```
+
+## SSH to Almir's other machines
+
+This repository is public, so no address, host name, user or key fingerprint of a machine is written here.
+Each machine has a short name in `~/.ssh/config` and a note next to its key, `~/.ssh/<key>.README.md`
+(how to connect, how to run commands there, how to revoke). Read the note before connecting; a new machine
+gets the same pair: a config block and a note.
+
+The short names and which machine each one is: the private file (`~/Documents/GitHub/kaza/ai-private/private.md`, „Machines").
+
+**Heavy test runs go to the work Mac; small unit tests run locally.** Full suites, integration and end-to-end runs,
+test builds and anything slow or resource-hungry go over ssh to the work Mac (its short name: the private file; how: its note). Small, fast unit tests
+(pure functions, seconds to run, no services) run on this Mac. Who decided: Almir, 2026-12-22, first „dont run any
+test on this mac but only on [the work Mac]", then the same day „you can run this smaller unit tests on this machine".

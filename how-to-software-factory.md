@@ -5,7 +5,7 @@ documentation and videos each go to the cheapest model that does them well. The 
 and every feature ships with its test, its page and its video.
 
 Origin: Almir, 2026-12-18, building a property management system to parity with the low-budget tools of its market in
-one evening (project rules: the `product-manager` skill in `kaza/marketing`, the build rules in that product's spec).
+one evening (project rules: the `product-manager` skill of the marketing repository, the build rules in that product's spec).
 Use this playbook when a product is built feature by feature against a market of existing tools. It is opt-in per
 project; a project's own `AGENTS.md` says whether it runs this way.
 
@@ -72,8 +72,8 @@ In doubt the product manager asks Fable and GPT Astra, not the owner.
   and checked there: the page opens, the video plays from its URL. A page that exists only in a branch or a build
   does not count.
 - **Done means translated.** Page, captions and voice-over exist in every language of the project's language list.
-  Each project states its list (VendID PMS: English, German, Italian, Spanish, Portuguese; Practice Vault: the same
-  plus Croatian). Who decided: Almir, 2026-12-23, after Practice Vault had 34 help pages in English only.
+  Each project states its list (one product: English, German, Italian, Spanish, Portuguese; another: the same
+  plus Croatian). Who decided: Almir, 2026-12-23, after one product had 34 help pages in English only.
 - **A feature is done** when it is merged with unit tests and an end-to-end test, reviewed, its ticket updated, and
   its page shows video with voice-over, screenshots and explanation, live on the website and in every language of
   the project's list.

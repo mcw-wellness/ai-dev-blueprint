@@ -78,7 +78,7 @@ Try not to grow the scope at all. If growing it seems worth it, **get Almir's ap
 write it in on your own.
 
 Why (Almir 2026-12-21): a sentence Claude put into the foundation's contribution deed ("a copy of which the
-Contributor has given to the Foundation") made the lawyer demand Kei's signed 83(b) copy, a new chase nobody had asked
+Contributor has given to the Foundation") made the lawyer demand another person's signed copy of a tax form, a new chase nobody had asked
 for. "Stop adding unnecessary shit … this just cost me work and money."
 
 # No restriction goes in that was never discussed
@@ -223,12 +223,12 @@ prompt. Write replies so it can read them:
   point in bold first, each possible answer as a short quoted reply, the one you recommend marked `(recommended)`:
   `1. **Inventory cap.** "25" (recommended) or "50"`. Each quoted reply becomes a button; an item without quoted
   replies is answered in words. A reply that authorises something risky or outward (deploy, restart live, spend, delete,
-  send) starts with `go:` (`"go: restart paper hype_fade"`): it is never pre-picked. Nothing needed from Almir: write
+  send) starts with `go:` (`"go: restart the paper strategy"`): it is never pre-picked. Nothing needed from Almir: write
   `Needs you: nothing.`
 - **Messages Almir sends to someone else** (Slack, email) go in a ```` ```draft ```` fence; its copy button copies the
   text exactly as written, so write it in the target's own markup (Slack: `*bold*`).
 - **Tables:** a status cell opens with a state word (`Done`, `Running`, `Waiting`, `Blocked`, `Failed`, `Next`), drawn
-  in its color. **Pull requests and issues** as `owner/repo#n` (`kaza/vending-id-austria#634`) become links; never a short name like `te#1712`, which links nowhere or to the wrong owner (Almir 2026-12-03: a vend-id PR written `te#633` linked to vvs-capital).
+  in its color. **Pull requests and issues** as `owner/repo#n` (`acme/shop-app#634`) become links; never a short name like `te#1712`, which links nowhere or to the wrong owner (Almir 2026-12-03: a PR written `te#633` linked to another organisation's repository).
 - **Diagrams:** a ```` ```mermaid ```` fence is drawn as a picture where the terminal can show one; where it can't, it
   stays a one-line summary, so the reply must still read without it.
 - **A page or link for Almir to open:** `` `! open <path or URL>` `` gets an `[ open ]` button.
@@ -236,7 +236,7 @@ prompt. Write replies so it can read them:
 
 # Messages for Slack and WhatsApp
 
-Anything Almir will paste into Slack or WhatsApp is ready to paste (Almir, 2026-11-08, from Kei's setup):
+Anything Almir will paste into Slack or WhatsApp is ready to paste (Almir, 2026-11-08, from a colleague's setup):
 
 - The whole message in one ```` ```draft ```` fence (its copy button copies it exactly), nothing else inside.
 - Their markup only: `*bold*`, `_italic_`, `~strike~`, `` `code` ``, code blocks, `-` or `•` bullets, `1.` lists, `>` quotes. No tables, `#` headings or `**double**` bold; a table becomes bullets, a heading a `*bold*` line.
@@ -249,14 +249,14 @@ Anything Almir will paste into Slack or WhatsApp is ready to paste (Almir, 2026-
 Every draft Almir approves (e-mail, WhatsApp, letter, post, any channel) is shown **in English or German first**.
 If it goes out in another language (Dutch, Spanish, Italian …), that version comes **below it**, marked „what is sent",
 and says exactly the same. Never ask for a send approval on text Almir can only see in a language he doesn't read.
-Why (Almir 2026-12-10, after a Dutch draft to TwoScript with a „go: send" button): „You can show me the mails in other
+Why (Almir 2026-12-10, after a Dutch draft to a Dutch company with a „go: send" button): „You can show me the mails in other
 languages, but you cannot ask me for approval … How can you ask me to approve something in Dutch?"
 
 # Documents for other people
 
 Anything written for someone else (a page, brief, PR description, Slack message, doc) has one goal:
 **readability and understandability**. It carries the findings, the evidence, the proposal and the asks,
-nothing else (Almir, 2026-11-11, after a brief for a PickTrace engineer included a "what we got wrong" box).
+nothing else (Almir, 2026-11-11, after a brief for a client's engineer included a "what we got wrong" box).
 
 - No account of our own process: no corrections we made on the way, no earlier wrong numbers, no
   "we first thought…". Show the current, correct state only. Corrections belong in our audit logs.

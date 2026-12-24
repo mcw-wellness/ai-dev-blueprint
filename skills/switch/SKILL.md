@@ -1,6 +1,6 @@
 ---
 name: switch
-description: Move the current Claude session to another profile (default, claude-eventus, claude-eventus2, claude-tcp, claude-vvs, …) and keep working there, e.g. when this profile's tokens run out. Use when Almir says "/switch <profile>", "switch to eventus2", "move this session to tcp".
+description: Move the current Claude session to another profile (default or any `claude-<name>` profile) and keep working there, e.g. when this profile's tokens run out. Use when Almir says "/switch <profile>", "switch to <profile>", "move this session to <profile>".
 user-invocable: true
 allowed-tools:
   - Bash

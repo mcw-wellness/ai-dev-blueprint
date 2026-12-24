@@ -21,7 +21,7 @@ Use the locally installed Google Gemini CLI (`gemini` on PATH, v0.27+ — e.g. u
 - **Mode:** non-interactive (`-p`).
 - **Approval:** `--approval-mode plan` — a reviewer reads and answers; it must not write. (2026-09-22: under `yolo` a review run edited a branch and committed as the user.) Use `yolo` only when the task is explicitly to make changes.
 - **Timeout:** 5 min (`timeout: 300000`).
-- **Hard limit: 45 min.** Prefix every call with `gtimeout 45m` (from `brew install coreutils`), e.g. `GEMINI_CLI_TRUST_WORKSPACE=true gtimeout 45m gemini …`. The Bash tool's timeout does not apply under `run_in_background`, so without it a hung run never ends. Exit code 124 means it was killed: say so to Almir. (Almir, 2026-11-08, from Kei's setup.)
+- **Hard limit: 45 min.** Prefix every call with `gtimeout 45m` (from `brew install coreutils`), e.g. `GEMINI_CLI_TRUST_WORKSPACE=true gtimeout 45m gemini …`. The Bash tool's timeout does not apply under `run_in_background`, so without it a hung run never ends. Exit code 124 means it was killed: say so to Almir. (Almir, 2026-11-08, from a colleague's setup.)
 
 Canonical invocation:
 ```bash
@@ -377,7 +377,7 @@ Add `--include-directories <path>` (repeatable, or comma-separated) for each ext
 
 ```bash
 gemini --approval-mode plan \
-  --include-directories /Users/almir/Documents/GitHub/eventus/payments-service \
+  --include-directories /Users/almir/Documents/GitHub/acme/payments-service \
   -m gemini-4-argon -p "<prompt that references both repos>"
 ```
 
@@ -447,7 +447,7 @@ When auditing a spec in repo A against source code in sibling repo B, the invoca
 
 ```bash
 gemini --approval-mode plan -m gemini-4-argon \
-  --include-directories /Users/almir/Documents/GitHub/eventus/payments-service \
+  --include-directories /Users/almir/Documents/GitHub/acme/payments-service \
   -p "<prompt referencing absolute paths in both repos>"
 ```
 

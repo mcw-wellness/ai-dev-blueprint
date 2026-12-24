@@ -41,7 +41,7 @@ esac
 
 # Profile name: which isolated instance this session belongs to. Not in the
 # payload - it lives in the environment. CLAUDE_INSTANCE if the launcher set
-# it, otherwise derived from the config dir (~/.claude-vvs -> vvs).
+# it, otherwise derived from the config dir (~/.claude-vox -> vox).
 config_dir="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 profile="${CLAUDE_INSTANCE:-}"
 if [ -z "$profile" ]; then

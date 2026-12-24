@@ -5,7 +5,7 @@ Plain `claude` opens **the profile you used last**, on a black background. It st
 account email, so you always see which one you're on. (Almir, 2026-12-05: "per default it should
 open whatever was the latest … and this stays until I tell it to switch".)
 
-- State: `~/.claude/active-profile`, one profile name (`eventus2`, `tcp`, … or `default`).
+- State: `~/.claude/active-profile`, one profile name (`example2`, `tux`, … or `default`).
 - Subcommands (`claude mcp …`) and `-p` run on the active profile with no extra flags or colour.
 - Inside a profile already (`CLAUDE_CONFIG_DIR` set, as every `claude-<name>` launcher does), it
   passes straight through. The coloured `claude-<name>` launchers keep working as before.
@@ -42,7 +42,7 @@ change) gets a clear error from `/switch` with the two commands to run by hand.
 ```bash
 ln -s ~/Documents/GitHub/ai-dev-blueprint/tools/claude-router/claude ~/bin/claude   # ~/bin must precede ~/.local/bin on PATH
 ln -s ~/Documents/GitHub/ai-dev-blueprint/tools/claude-router/claude-session ~/bin/claude-session
-echo eventus2 > ~/.claude/active-profile
+echo example2 > ~/.claude/active-profile
 ```
 
 Tests: `bash test_claude_router.sh`

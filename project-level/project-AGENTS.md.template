@@ -6,7 +6,7 @@
 
 ## Development Process
 
-This project follows the [ai-dev-blueprint](https://github.com/kaza/ai-dev-blueprint). All principles and playbooks apply:
+This project follows the [ai-dev-blueprint](https://github.com/mcw-wellness/ai-dev-blueprint). All principles and playbooks apply:
 
 - **Baseline:** KISS, YAGNI, TDD, spec-anchored (see `philosophy.md`, `spec-anchored.md` in the blueprint)
 - **Triple AI review is STRICTLY MANDATORY** for every PR: GPT Astra (Codex) + Fable + CodeRabbit. See `how-to-review-code.md`.

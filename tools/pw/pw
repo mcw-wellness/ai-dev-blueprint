@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pw — Almir's passwords in Bitwarden (vault.bitwarden.eu, account kazazic@gmail.com). Mac, Windows, Linux.
+"""pw — Almir's passwords in Bitwarden (vault.bitwarden.eu; the account is named in the private file). Mac, Windows, Linux.
 
   pw set  <account> [note]   reads the password from stdin or asks for it (never as an argument: no shell history)
   pw get  <account>          copies the password to the clipboard (cleared after 45 s); --print to print

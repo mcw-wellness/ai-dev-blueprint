@@ -2,6 +2,18 @@
 @setup.md
 @preferences.md
 
+# This repository is public: private details live in a private file
+
+Addresses, phone numbers, company and product names, people's names and account IDs are in
+`~/Documents/GitHub/kaza/ai-private/private.md` (a private repository), loaded next to this file by a second line
+in `~/.claude/CLAUDE.md`. None of them goes into a file of this repository: write „the private mailbox", „the business
+account", „a client", and point to the private file. `tools/privacy-check` stops a commit that adds one
+([tools/privacy-check/README.md](tools/privacy-check/README.md)).
+
+Why (Almir 2026-12-24): „this is a public repo … something definitely should remain private, phone numbers and things
+like that … the skills and code and how to do that and how to read my emails, but not my email addresses and not my
+WhatsApp numbers".
+
 # Core principles
 
 These apply to every task. If a suggestion violates one, call it out.
@@ -19,8 +31,8 @@ These apply to every task. If a suggestion violates one, call it out.
 
 When Almir pastes a password (or a key, a PIN, a recovery code), Claude asks **one** short question, which account it
 belongs to (skip it when the account is obvious from the conversation), and stores it at once with `pw`
-([tools/pw/pw](tools/pw/pw), on PATH as `~/bin/pw`): **Bitwarden Free**, EU cloud (`vault.bitwarden.eu`, account
-kazazic@gmail.com), so the same passwords are there on Mac, Windows, Linux, phone and in Chrome. Only the Bitwarden
+([tools/pw/pw](tools/pw/pw), on PATH as `~/bin/pw`): **Bitwarden Free**, EU cloud (`vault.bitwarden.eu`; the account is in the
+private file), so the same passwords are there on Mac, Windows, Linux, phone and in Chrome. Only the Bitwarden
 master password stays on each machine (macOS Keychain / OS keyring), as `bitwarden-master`. Per-device setup:
 [tools/pw/README.md](tools/pw/README.md).
 
@@ -36,8 +48,7 @@ pw list                   # accounts only, never the passwords
 - Claude still does not type passwords into sign-in pages or approve passkeys: that stays Almir's one click or one
   Touch ID. Everything around it (resets in the admin console, aliases, tokens, storing, looking up) Claude does itself.
 - Prefer passkeys (Touch ID) over passwords wherever the account allows it; Claude sets them up and Almir only touches.
-- Google Workspace admin (software-advantage.com and its domains spaetitogo.at, own-words.pro, practice-vault.com …):
-  almir@software-advantage.com. Lost password of a Workspace mailbox → Claude resets it there; a reset revokes that
+- Google Workspace admin: the admin address and the domains are in the private file. Lost password of a Workspace mailbox → Claude resets it there; a reset revokes that
   mailbox's Gmail API tokens, so Claude re-issues them right after.
 
 Why (Almir 2026-12-10, after an hour of resets, aliases and passkey dialogs): „I don't want to be tortured with the keys
