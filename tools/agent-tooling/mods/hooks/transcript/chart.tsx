@@ -19,7 +19,7 @@ type Drawn = { file: string; columns: number; rows: number; alt: string; generat
 
 /**
  * The palette mermaid.py draws on the terminal's background in: `dark` for a dark theme (a custom one named dark too,
- * as Kei's `custom:kei-dark-1`), or for `auto` where
+ * as Ben's `custom:ben-dark-1`), or for `auto` where
  * COLORFGBG says the terminal is dark (the engine's own fallback: its probe of the terminal is not open to a plugin);
  * `light` otherwise, as on the owner's light terminal. Set at session start and when /config changes the theme.
  */

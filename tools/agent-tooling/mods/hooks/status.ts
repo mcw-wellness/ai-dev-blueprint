@@ -226,7 +226,7 @@ function noticeOf(answer: string): string | undefined {
 export async function notify($: EngineInterface, answer: string): Promise<void> {
   const body = noticeOf(answer)
   live.said = body === undefined ? '' : clean(body) // the session file's notice, for the phone, either way
-  // Kei wants no desktop notification (2026-10-28): only `AGENT_TOOLING_NOTIFY=1` turns them on.
+  // Ben wants no desktop notification (2026-10-28): only `AGENT_TOOLING_NOTIFY=1` turns them on.
   if ((await $.env.get('AGENT_TOOLING_NOTIFY').catch(() => undefined)) !== '1') return
   if (live.tty === undefined || body === undefined) return
   live.notice = `\u001b]777;notify;${clean(live.name)};${live.said}\u0007`

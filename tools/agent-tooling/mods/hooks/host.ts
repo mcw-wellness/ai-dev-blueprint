@@ -1,5 +1,5 @@
-// The machine the session runs on, for what differs between Wendelin's Mac and Kei's Linux machines (a desktop
-// with Ghostty, and vvs-box reached over ssh inside herdr and tmux): the clipboard and opening a page.
+// The machine the session runs on, for what differs between Wendelin's Mac and Ben's Linux machines (a desktop
+// with Ghostty, and vox-box reached over ssh inside herdr and tmux): the clipboard and opening a page.
 
 import type { EngineInterface } from 'claude-code'
 

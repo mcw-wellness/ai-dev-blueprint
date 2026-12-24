@@ -120,7 +120,7 @@ test('a decision offering a grant wears a warning ` Your go ` badge before its p
   const suggested: string[] = []
   await (await answered($, on, GRANT, suggested)).advance(250)
   const ui = await $.ui.mount(BAND)
-  expect(suggested.at(-1)).toBe('re 🔴3: merge #1035 first; Kei redoes #1034')
+  expect(suggested.at(-1)).toBe('re 🔴3: merge #1035 first; Ben redoes #1034')
   // One recommended reply is no grant: `★ all` would pick it alone, so it is not offered.
   expect(await ui.find({ key: 'all' })).toBeUndefined()
   const point = async (key: string) => ((await ui.find({ key }))?.children as FoundElement[] | undefined)?.[0]

@@ -38,7 +38,7 @@ export const NEEDS: { case: string; message: string; decisions: number }[] = [
   },
   {
     "case": "bold-numbered decisions right under the mark (AGENTS Writing's shape)",
-    "message": "Not done: CI red.\n\n🔴 **Needs you:**\n**1. Pick a size.** \"5 shares\" (recommended) or \"1 share\".\n**2. Restart live hype_fade.** Reply \"go: restart live hype_fade\".",
+    "message": "Not done: CI red.\n\n🔴 **Needs you:**\n**1. Pick a size.** \"5 shares\" (recommended) or \"1 share\".\n**2. Restart live demo_algo.** Reply \"go: restart live demo_algo\".",
     "decisions": 2
   },
   {

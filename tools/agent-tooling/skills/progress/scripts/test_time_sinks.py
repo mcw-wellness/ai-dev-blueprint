@@ -116,14 +116,14 @@ def test_handoff_gives_its_finish_gates_blockers_and_sessions(tmp_path: Path) ->
         "# Thread\n\nStatus: running\n"
         "Session: claude 2eff9726-4b8c-4b95-9f5d-3a808968d2b9. Before: c7fe0727-20af-44e9-9ef2-4cd254e6a8aa\n"
         "Finish: 2026-10-25T09:30Z, CI then release\n"
-        "Gate: capture | s3://b/STATUS.json --profile vvs-research | 2026-10-26T04:15Z\n\n"
+        "Gate: capture | s3://b/STATUS.json --profile vox-research | 2026-10-26T04:15Z\n\n"
         "## Blockers\n\n- Owner: approve the restart.\n\n## Log\n\n- Gate: not a header line\n"
     )
     lines, sessions = time_sinks.handoff_lines(handoff)
     assert lines == [
         "Status: running",
         "Finish: 2026-10-25T09:30Z, CI then release",
-        "Gate: capture | s3://b/STATUS.json --profile vvs-research | 2026-10-26T04:15Z",
+        "Gate: capture | s3://b/STATUS.json --profile vox-research | 2026-10-26T04:15Z",
         "Blockers:",
         "- Owner: approve the restart.",
     ]

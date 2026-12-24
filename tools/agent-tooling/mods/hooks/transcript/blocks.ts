@@ -80,7 +80,7 @@ export const nested = (line: string): boolean => /^\s/.test(line) || ITEM.test(l
 // the 🔴. One in a quote or a sentence (`No 🔴 Needs you items remain`) asks nothing.
 const NEEDS = /^(?:#{1,6} +)?(?:\*\*)?🔴 *(?:\*\*)?Needs you *(?:\*\*)?(:?)(?:\*\*)?(.*)$/iu
 export const VERDICT = /^(?:\*\*)?(Done|Running|Not done|Blocked|Failed|Resolved)([.:])(?:\*\*)?(?= |$)/
-// Kei's replies open with a TL;DR mark the verdict may follow: `🩵 **TL;DR:** Done. …` on his laptop, and on vvs-box
+// Ben's replies open with a TL;DR mark the verdict may follow: `🩵 **TL;DR:** Done. …` on his laptop, and on vox-box
 // `🩷 **TL;DR:** (Needs You) Not done: …`, whose tag claude-herd reads to alert his phone, so the mark stays as written.
 const LEAD = /^\p{Extended_Pictographic}\uFE0F? \*\*TL;DR:\*\* +(?:\((?:Critical|Trading|Needs You|Changes|QA|Update|Misc)\) +)?/iu
 
@@ -264,7 +264,7 @@ export function segments(
   charts = true,
   offers: Offers = new Map(),
   goes: ReadonlySet<number> = new Set(),
-  tables = true, // false: Markdown tables stay the engine's (Kei's choice, AGENT_TOOLING_TABLES)
+  tables = true, // false: Markdown tables stay the engine's (Ben's choice, AGENT_TOOLING_TABLES)
 ): Segment[] {
   const text = strip(source)
   // A reference definition (`[r]: https://…`) serves the whole block's links: the engine keeps the block.

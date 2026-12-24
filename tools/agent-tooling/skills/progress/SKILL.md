@@ -28,7 +28,7 @@ uv run ~/agent-tooling/skills/progress/scripts/session_timeline.py [SESSION ...]
 
 ## ETAs and tripwires
 
-From Kei's Vanna (2026-10-29).
+From Ben's Vanna (2026-10-29).
 
 - **ETA ledger**: a `Running:` verdict's UTC finish (`done ~14:30Z`; ISO beyond 18 h) is your ETA; the Stop hook keeps it (`tools/status/eta.py`) and the owner's phone shows each tab's ETA and how far it moved. Any other verdict closes it. A `Running:` without a finish, or with one already past, goes back once. Once the finish has moved past the first by max(15 min, half the first estimate), say so in that reply, opening a line with (Changes): the original finish, the new one and the time now; a reply that does not name the original goes back once. Board's `Slip:` rule stays the handoff's `Finish:`: move both when they are one promise.
 - **Tripwire**: to watch a number (PnL, paper against live, a queue's depth) without polling, run `python3 ~/agent-tooling/skills/progress/tripwire/tripwire.py NAME --cmd CMD --rule RULE [--vs CMD] [--every 60] [--desc TEXT]` with Bash `run_in_background`; `--help` lists the rules (`below -500`, `drop 200 in 1h`, `drawdown 5% in 1h`). It exits with a `⚑ tripwire` note when the rule trips or its command breaks, which wakes you, not the owner: look, reply with the tag the note names, then run the same command again to keep watching. While one runs your session shows Working: reply `Running:` with the tripwire as what wakes you and when you will stop it as the finish. It dies with your session.

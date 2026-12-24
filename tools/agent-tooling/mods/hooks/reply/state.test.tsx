@@ -71,11 +71,11 @@ test('the owner’s own prompt carries the replies picked in the band', async ($
 test('a pressed grant is the owner\'s go and sends it at once (owner, 2026-10-27)', async ($, on) => {
   const sent = sends(on)
   engineBand(on)
-  // A relayed grant counts too (the owner's 10-27 Kei block).
-  await answered($, on, '🔴 **Needs you:** relay his answer. Reply "Kei\'s go: KB2P live" or "wait".')
+  // A relayed grant counts too (the owner's 10-27 Ben block).
+  await answered($, on, '🔴 **Needs you:** relay his answer. Reply "Ben\'s go: AB1C live" or "wait".')
   const ui = await $.ui.mount(BAND)
-  await ui.press({ key: "d1:Kei's go: KB2P live" })
-  expect(sent).toEqual(["re 🔴1: Kei's go: KB2P live"])
+  await ui.press({ key: "d1:Ben's go: AB1C live" })
+  expect(sent).toEqual(["re 🔴1: Ben's go: AB1C live"])
   await ui.unmount()
 })
 
@@ -162,7 +162,7 @@ test('the owner’s own prompt puts the band away until an answer asks again; as
   await typed('explain 🔴2')
   expect(await shows($)).toBe(true)
   // The owner moves on: the band goes at once, and no redraw or minute's tick brings it back while the turn runs.
-  await typed('port polymarket_take too')
+  await typed('port marketdemo_take too')
   expect(await shows($)).toBe(false)
   await clock.advance(3 * 60_000)
   expect(await shows($)).toBe(false)

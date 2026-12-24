@@ -2,7 +2,7 @@ import { QUOTES, code } from './blocks'
 
 // A pull request or issue named as `<repo>#<n>` is a link to it (owner, 2026-10-27: "make them hyperlinks I can click"):
 // only an explicit `owner/repo`, or this plugin's own repo. A short or bare name is never guessed into an owner: the
-// guessed `vvs-capital/…` links sent a vend-id PR written `te#633` to trading.executors (Almir 2026-12-03: „this mustn't
+// guessed `vox-capital/…` links sent a PR written `te#633` to trading.executors (Almir 2026-12-03: „this mustn't
 // happen ever again").
 const OWNERS: Record<string, string> = { 'agent-tooling': 'wendelinwemhoener/agent-tooling' }
 const REPO = String.raw`[\w-]+\/[\w.-]+|agent-tooling`

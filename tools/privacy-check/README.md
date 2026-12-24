@@ -44,11 +44,6 @@ From then on `.githooks/pre-commit` runs the check before every commit.
 
 `package-lock.json` and `node_modules/` are not scanned. `--all` skips binary files.
 
-## Known state (2026-12-24)
-
-`--all` is clean except for `tools/agent-tooling/`, a plugin by another author whose examples carry names from its own
-history. The commit check looks only at added lines, so that folder does not block other work.
-
 Tests: `python3 -m unittest test_privacy_check.py` in this folder.
 
 Why (Almir 2026-12-24): „this is a public repo … something definitely should remain private, phone numbers and things

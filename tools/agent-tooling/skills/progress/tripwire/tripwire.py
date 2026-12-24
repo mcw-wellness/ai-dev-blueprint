@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A tripwire an agent sets on a metric, ported from Kei's Vanna (`box/watch.py`, `herd watch`,
+"""A tripwire an agent sets on a metric, ported from Ben's Vanna (`box/watch.py`, `herd watch`,
 2026-10-29). It alerts nobody: run it with Bash `run_in_background`, and when it exits Claude Code
 wakes the session with its note; the agent looks, and its tagged reply is what reaches the owner.
 

@@ -28,7 +28,7 @@ const widest = (md: string): number => Math.max(0, ...md.split('\n').map(l => ce
  */
 const fit = (room: number, content: number): number => Math.min(room, content + FRAME)
 
-// Kei prefers Claude Code's own boxed tables (2026-10-29): the fitted tables draw only with AGENT_TOOLING_TABLES=1.
+// Ben prefers Claude Code's own boxed tables (2026-10-29): the fitted tables draw only with AGENT_TOOLING_TABLES=1.
 // Read at the first reply drawn; an engine that does not answer (a unit test's) keeps them on, so their tests still run.
 let ownTables: boolean | undefined
 
@@ -72,10 +72,10 @@ export function render(on: On): void {
     const block = parts.some(p => p.kind === 'draft') || needsSpans(e.props.text).length ? await bandBlock($) : undefined
     const onScreen = e.viewport?.isFullscreen === false ? undefined : e.props.onScreen
     if (block !== undefined && report(e.requestId, e.props.text, block, onScreen, room)) void $.clock.after(0, () => $.ui.invalidate('ui.render'))
-    // A reply opening with Kei's TL;DR heart is drawn here even when it is plain markdown, without the engine's ⏺: the
-    // heart already marks where it starts (Kei, 2026-10-29).
+    // A reply opening with Ben's TL;DR heart is drawn here even when it is plain markdown, without the engine's ⏺: the
+    // heart already marks where it starts (Ben, 2026-10-29).
     const hasLead = e.props.isFirstOfReply && leadOf(e.props.text.trimStart().split('\n', 1)[0] ?? '') !== ''
-    // Any other plain reply is the engine's, told it isn't a reply's first block so it leaves out the ⏺ too (Kei,
+    // Any other plain reply is the engine's, told it isn't a reply's first block so it leaves out the ⏺ too (Ben,
     // 2026-10-29: "i find it ugly").
     if (!hasLead && parts.every(p => p.kind === 'markdown'))
       return next(text === e.props.text && !e.props.isFirstOfReply ? e : { ...e, props: { ...e.props, text, isFirstOfReply: false } })
@@ -103,7 +103,7 @@ export function render(on: On): void {
         return s.href ? <Link href={s.href}>{text}</Link> : text
       })
     // A bold label on a theme color: ` Needs you `, and ` Your go ` on a decision offering a grant (owner, 2026-10-27).
-    // Bold words in the color, no fill: Kei found the filled blocks ugly and button-like (2026-10-29).
+    // Bold words in the color, no fill: Ben found the filled blocks ugly and button-like (2026-10-29).
     const badge = (label: string, color: string) => (
       <Text color={color} weight="bold">
         {label}

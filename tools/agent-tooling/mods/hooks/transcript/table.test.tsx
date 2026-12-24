@@ -101,8 +101,8 @@ const PLAN = `| Step | State | Who |
 | Merge #1715, release to testing (restarts nothing) | Next, about 21:15Z | Me |
 | Restart mm-live onto #1715 (shadow follows) | I file the request after the release | You approve in Control |
 | Create the A/B paper instance on London | After the release | You click Create, I file its settings, you approve Start |
-| Check live's latency data reaches the A/B (fallback off), hand it to Kei | Last | Me |
-| Send Kei the follow-up note (six points) | Was on your clipboard; the six points are in \`kei-p2-note.md\` | You |`
+| Check live's latency data reaches the A/B (fallback off), hand it to Ben | Last | Me |
+| Send Ben the follow-up note (six points) | Was on your clipboard; the six points are in \`ben-p2-note.md\` | You |`
 
 test('spare width goes where it saves the most lines: no other split of the same width makes the table shorter', () => {
   const [seg] = segments(PLAN)

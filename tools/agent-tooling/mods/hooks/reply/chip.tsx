@@ -82,7 +82,7 @@ async function openPage($: EngineInterface, target: string): Promise<void> {
   const path = target.replace(/^~(?=\/)/, (await $.env.get('HOME')) ?? '~')
   const { isMac, hasDisplay } = await host($)
   if (!isMac) {
-    // Linux: xdg-open keeps a file URL's `#target`. Over ssh (vvs-box) there is no desktop to open it on.
+    // Linux: xdg-open keeps a file URL's `#target`. Over ssh (vox-box) there is no desktop to open it on.
     if (!hasDisplay) return void $.ui.toast(`No desktop here to open it on: ${target}`)
     const url = path.startsWith('/') && path.includes('#') ? `file://${encodeURI(path)}` : path
     const ran = await $.process.run(['xdg-open', url]).catch((e: unknown) => ({ exitCode: 1, stderr: String(e) }))

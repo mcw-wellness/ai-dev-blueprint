@@ -342,11 +342,11 @@ test('the session file follows the tab: glyph, name, notice and the band\'s deci
   expect(await file()).toEqual({ version: 1, sessionId: SESSION, name: 'wendelin-4b', glyph: '', notice: '', decisions: [], updatedAt: '2026-10-25T11:00:00Z' })
   await $.turn.start({ text: 'go', turnId: 't' })
   expect((await file()).glyph).toBe('◐')
-  await end($, 'answer', 'Merged.\n\n🔴 **Needs you:**\n1. **Restart live hype_fade?** "go: restart live hype_fade" or "wait" (recommended)\n2. **Raise the spot quota?** Reply "yes" or "no"')
+  await end($, 'answer', 'Merged.\n\n🔴 **Needs you:**\n1. **Restart live demo_algo?** "go: restart live demo_algo" or "wait" (recommended)\n2. **Raise the spot quota?** Reply "yes" or "no"')
   const asked = await file()
-  expect([asked.glyph, asked.notice]).toEqual(['🔴', 'Needs you: Restart live hype_fade?'])
+  expect([asked.glyph, asked.notice]).toEqual(['🔴', 'Needs you: Restart live demo_algo?'])
   expect(asked.decisions).toEqual([
-    { n: 1, title: 'Restart live hype_fade?', text: '**Restart live hype_fade?** "go: restart live hype_fade" or "wait" (recommended)', commands: [], drafts: [], options: [{ text: 'go: restart live hype_fade', recommended: false, grant: true }, { text: 'wait', recommended: true, grant: false }], answered: false },
+    { n: 1, title: 'Restart live demo_algo?', text: '**Restart live demo_algo?** "go: restart live demo_algo" or "wait" (recommended)', commands: [], drafts: [], options: [{ text: 'go: restart live demo_algo', recommended: false, grant: true }, { text: 'wait', recommended: true, grant: false }], answered: false },
     { n: 2, title: 'Raise the spot quota?', text: '**Raise the spot quota?** Reply "yes" or "no"', commands: [], drafts: [], options: [{ text: 'yes', recommended: false, grant: false }, { text: 'no', recommended: false, grant: false }], answered: false },
   ])
   const saves = seen.saves
@@ -363,18 +363,18 @@ test('the session file follows the tab: glyph, name, notice and the band\'s deci
   expect(await file()).toBeNull()
 })
 
-// predictions-v2's block, 2026-10-28 (wendelin-ios-ghostty-2026-10-28/work/acceptance-4): the Kei draft never reached the phone.
-const KEI_DRAFT =
-  'Kei: Polymarket V2 support for the native executor is built and audited, but held. Once merged, while a 5-minute window lists in both V1 and V2, the executor would trade the V2 market. That only matters for G5 once BTC lists V2 (today only the ZEC pilot does). Should G5 trade V2 first when that happens, or stay on V1 until you say?'
-const KEI = `🔴 **Needs you:**\n1. **Ask Kei whether G5 should trade V2 first.** This is the one answer still holding pe#1047, the PR that switches windows listed in both V1 and V2 to the V2 market. If Kei says yes, reply \`"merge V2 PR 3, check on <wallet>"\`.\n\`\`\`draft\n${KEI_DRAFT}\n\`\`\``
+// predictions-v2's block, 2026-10-28 (wendelin-ios-ghostty-2026-10-28/work/acceptance-4): the Ben draft never reached the phone.
+const BEN_DRAFT =
+  'Ben: Marketdemo V2 support for the native executor is built and audited, but held. Once merged, while a 5-minute window lists in both V1 and V2, the executor would trade the V2 market. That only matters for G5 once BTC lists V2 (today only the ZEC pilot does). Should G5 trade V2 first when that happens, or stay on V1 until you say?'
+const BEN = `🔴 **Needs you:**\n1. **Ask Ben whether G5 should trade V2 first.** This is the one answer still holding pe#1047, the PR that switches windows listed in both V1 and V2 to the V2 market. If Ben says yes, reply \`"merge V2 PR 3, check on <wallet>"\`.\n\`\`\`draft\n${BEN_DRAFT}\n\`\`\``
 
 test("each decision in the session file carries its item's drafts, the band's copy rows; a run of reply fences is no draft", async ($, on) => {
   const { clock, seen } = engine(on)
   const decisions = async () => (await clock.settle(), JSON.parse(seen.files.get(FILE)!).decisions)
   await $.session.start(START)
   await $.turn.start({ text: 'go', turnId: 't' })
-  await end($, 'answer', `Built and audited.\n\n${KEI}`)
-  expect((await decisions()).map((d: { drafts: string[] }) => d.drafts)).toEqual([[KEI_DRAFT]])
+  await end($, 'answer', `Built and audited.\n\n${BEN}`)
+  expect((await decisions()).map((d: { drafts: string[] }) => d.drafts)).toEqual([[BEN_DRAFT]])
   await $.turn.start({ text: 'next', turnId: 't2' })
   await end(
     $,

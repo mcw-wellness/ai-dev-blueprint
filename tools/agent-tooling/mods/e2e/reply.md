@@ -75,7 +75,7 @@ The note for #updates:
 - Alerts are boxes
 ```
 
-The note for Kei:
+The note for Ben:
 
 ```draft
 Paper restarts at 10:00Z.

@@ -40,7 +40,7 @@ export async function latest($: EngineInterface): Promise<Snapshot | null> {
   return read($, snapshot)
 }
 
-// Whether Wendelin's progress library is installed (`~/agent-tooling`); on Kei's machines it is not, and the prompt
+// Whether Wendelin's progress library is installed (`~/agent-tooling`); on Ben's machines it is not, and the prompt
 // hint, which reads it, stays empty instead of spawning `board` and `uv` every minute in every session.
 let hasTimeline: boolean | undefined
 

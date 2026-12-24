@@ -222,7 +222,7 @@ function decision(text: string, n: number): Decision & { quoted: Map<string, str
   // Code marks around a quote (`` `"go"` (recommended) ``) neither offer nor recommend anything.
   const body = prose(text).replace(/`/g, '')
   const options: string[] = []
-  // A bold title ends its sentence too (`**Deploy.** "go: deploy" or "hold"`, Kei's Labs card 2026-10-29 had no chips).
+  // A bold title ends its sentence too (`**Deploy.** "go: deploy" or "hold"`, Ben's Labs card 2026-10-29 had no chips).
   for (const sentence of body.split(/(?<=[.?!](?:\*\*)?)\s+|\n/)) {
     if (!OFFERS.test(sentence)) continue
     let after = 0 // where the last offered reply ended
@@ -277,7 +277,7 @@ const asked = byText((answer: string) => {
   return found.map((t, i) => ({ at: t.at, text: t.text, ...decision(t.text.join('\n'), mine ? t.own! : i + 1) }))
 })
 
-/** A reply granting a permission (`go: restart live hype_fade`, `Kei's go: KB2P live`): a press of its own chip is the owner's go
+/** A reply granting a permission (`go: restart live demo_algo`, `Ben's go: AB1C live`): a press of its own chip is the owner's go
  * (owner, 2026-10-27), but `★ all` never picks one and a typed prompt never carries one. */
 export const grant = (reply: string): boolean => /\bgo\b/i.test(reply)
 

@@ -37,7 +37,7 @@ test("a leading verdict and each 🔴 Needs you line are bold words on their rol
   for (const mark of ['🔴 **Needs you**:', '🔴 Needs you (2):']) expect(segments(`${mark}\n1. Merge?`)[0]?.kind).toBe('needs')
 })
 
-test('a verdict after Kei’s TL;DR mark is a badge too, the mark and its severity tag drawn before it as written', async ($, on) => {
+test('a verdict after Ben’s TL;DR mark is a badge too, the mark and its severity tag drawn before it as written', async ($, on) => {
   engine(on)
   for (const [line, mark] of [
     ['🩵 **TL;DR:** Done. Merged #73.', '🩵 '],
@@ -79,16 +79,16 @@ test('a plain reply is the engine’s, told it is no reply’s first block so it
 })
 
 test('a GitHub alert is a box in its color under its label; any other quote stays the engine’s', async $ => {
-  const reply = 'Intro.\n\n> [!WARNING]\n> The release restarts **paper hype_fade**.\n> Records are kept.\n\n> A plain quote.\n\nAfter.'
+  const reply = 'Intro.\n\n> [!WARNING]\n> The release restarts **paper demo_algo**.\n> Records are kept.\n\n> A plain quote.\n\nAfter.'
   expect(segments(reply).map(s => s.kind)).toEqual(['markdown', 'alert', 'markdown'])
   const ui = await $.ui.mount(message(reply, 100))
   const box = (await ui.findAll({ type: 'Box' })).find(b => b.props?.borderStyle === 'round')
-  // As wide as its label beside its widest line, `The release restarts paper hype_fade.`, and its border and padding.
+  // As wide as its label beside its widest line, `The release restarts paper demo_algo.`, and its border and padding.
   expect(box?.props).toMatchObject({ borderColor: 'warning', width: 9 + 1 + 37 + 4 })
   // Its label is a badge on the quote's first line, so a one-line alert takes three rows.
   expect((await ui.findAll({ type: 'Text', text: 'Warning' })).at(-1)?.props).toMatchObject({ color: 'warning', weight: 'bold' })
   const markdown = (await ui.findAll({ type: 'Markdown' })).map(m => m.props?.text)
-  expect(markdown).toContain('The release restarts **paper hype_fade**.\nRecords are kept.')
+  expect(markdown).toContain('The release restarts **paper demo_algo**.\nRecords are kept.')
   expect(markdown.join('\n')).toContain('> A plain quote.')
   for (const [level, color] of [['NOTE', 'permission'], ['TIP', 'success'], ['IMPORTANT', 'merged'], ['CAUTION', 'error']])
     expect(segments(`> [!${level}]\n> x`)[0]).toMatchObject({ kind: 'alert', color })
@@ -167,12 +167,12 @@ test('a draft fence is framed under its Draft label and copy chip, which copies 
   })
   on('env.get', () => ({ value: undefined }))
   on('ui.toast', () => ({ value: undefined }))
-  const reply = 'Draft for Kei:\n\n```draft\nHi Kei, **paper** restarts at 10:00Z.\n- records kept\n```\n\nAfter.'
+  const reply = 'Draft for Ben:\n\n```draft\nHi Ben, **paper** restarts at 10:00Z.\n- records kept\n```\n\nAfter.'
   expect(segments(reply).map(s => s.kind)).toEqual(['markdown', 'draft', 'markdown'])
-  expect(segments(reply)[1]).toEqual({ kind: 'draft', body: 'Hi Kei, **paper** restarts at 10:00Z.\n- records kept', indent: 0, at: [2, 5] })
+  expect(segments(reply)[1]).toEqual({ kind: 'draft', body: 'Hi Ben, **paper** restarts at 10:00Z.\n- records kept', indent: 0, at: [2, 5] })
   const ui = await $.ui.mount(message(reply, 60))
   const frame = (await ui.findAll({ type: 'Box' })).find(b => b.props?.borderStyle === 'round')
-  // As wide as its widest line drawn, `Hi Kei, paper restarts at 10:00Z.`, and its border and padding (owner, 2026-10-27).
+  // As wide as its widest line drawn, `Hi Ben, paper restarts at 10:00Z.`, and its border and padding (owner, 2026-10-27).
   expect(frame?.props).toMatchObject({ borderColor: 'suggestion', width: 33 + 4 })
   const width = async (body: string, columns: number) => {
     const drawn = await $.ui.mount(message(`\`\`\`draft\n${body}\n\`\`\``, columns))
@@ -190,8 +190,8 @@ test('a draft fence is framed under its Draft label and copy chip, which copies 
   const copy = await ui.find({ type: 'Button', key: 'frame1:copy' })
   expect((copy?.children as { props: Record<string, unknown> }[])[0]?.props).toMatchObject({ backgroundColor: 'userMessageBackground' })
   await ui.press({ key: 'frame1:copy' })
-  expect(ran).toEqual([copyArgv('Hi Kei, **paper** restarts at 10:00Z.\n- records kept')])
-  expect((await ui.findAll({ type: 'Markdown' })).map(m => m.props?.text)).toContain('Hi Kei, **paper** restarts at 10:00Z.\n- records kept')
+  expect(ran).toEqual([copyArgv('Hi Ben, **paper** restarts at 10:00Z.\n- records kept')])
+  expect((await ui.findAll({ type: 'Markdown' })).map(m => m.props?.text)).toContain('Hi Ben, **paper** restarts at 10:00Z.\n- records kept')
   // Under a list item it keeps the item's indent; an unclosed fence is the engine's code block.
   expect(segments('1. Send:\n   ```draft\n   Hi.\n     - x\n   ```')[1]).toEqual({ kind: 'draft', body: 'Hi.\n  - x', indent: 3, at: [1, 4] })
   // Fences right after a numbered item, at the margin, are framed each (the owner's 10-27 block).
@@ -219,7 +219,7 @@ test('draft fences in a row under a numbered decision are its replies: chips on 
 test('a reply whose code span holds its (recommended), or that follows two asides, is a chip; a grant among them', async ($, on) => {
   on('session.id', () => ({ value: 's1' }))
   const go = 'go: stop live native-d5 at the final-set restart'
-  const merge = 'merge #1035 first; Kei redoes #1034'
+  const merge = 'merge #1035 first; Ben redoes #1034'
   expect(needsYou(GRANT).map(d => [d.options, d.recommended])).toEqual([
     [[], undefined],
     [[go, 'keep native-d5 running'], go],
@@ -240,7 +240,7 @@ test('a decision offering a grant opens with a warning ` Your go ` badge, on its
   expect((await ui.findAll({ type: 'Text', text: 'Your go' })).map(t => t.props)).toEqual([
     expect.objectContaining({ color: 'warning', weight: 'bold' }),
   ])
-  const one = '🔴 **Needs you:** restart live hype_fade? Reply "go: restart live hype_fade" or "not now".'
+  const one = '🔴 **Needs you:** restart live demo_algo? Reply "go: restart live demo_algo" or "not now".'
   expect(segments(one, true, offers(one), goes(one))[0]).toMatchObject({ kind: 'needs', go: true })
   expect(goes(DROP)).toEqual(new Set())
 })

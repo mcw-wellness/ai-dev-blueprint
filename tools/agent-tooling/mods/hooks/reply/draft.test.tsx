@@ -55,7 +55,7 @@ test('the HTML pastes as formatted: bold, links, code, nested lists, quotes, all
       '<blockquote>quoted line</blockquote>',
   )
   // A paragraph's lines stay lines, as a Slack message keeps them; code stays as written.
-  expect(html('Hi Kei,\nthe release is out.\n\n```\na < b\n```')).toBe('<meta charset="utf-8"><p>Hi Kei,<br>the release is out.</p><pre>a &lt; b</pre>')
+  expect(html('Hi Ben,\nthe release is out.\n\n```\na < b\n```')).toBe('<meta charset="utf-8"><p>Hi Ben,<br>the release is out.</p><pre>a &lt; b</pre>')
   // Only a bare fence closes one, as in the transcript: a fence line with an info string inside a block is code.
   expect(html('```\n```js\nx\n```\nafter')).toBe('<meta charset="utf-8"><pre>```js\nx</pre><p>after</p>')
 })

@@ -146,7 +146,7 @@ function told($: EngineInterface, done: string, md: string): void {
 /**
  * Puts the draft on the clipboard as rich text with its plain-text fallback, and says so; any number of times. Off a
  * Mac it is the draft verbatim, through the engine's own copy (wl-copy or xclip where there is one, else OSC 52, which
- * reaches the desktop's clipboard over ssh and through tmux): Kei writes Slack messages in Slack's own markup
+ * reaches the desktop's clipboard over ssh and through tmux): Ben writes Slack messages in Slack's own markup
  * (`*bold*`), which the Markdown-to-text fallback would strip.
  */
 export async function copyDraft($: EngineInterface, md: string): Promise<void> {

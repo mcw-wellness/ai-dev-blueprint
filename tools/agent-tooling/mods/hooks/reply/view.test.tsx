@@ -7,10 +7,10 @@ import { report, shownIn } from './view'
 type Engine = Parameters<TestBody>[0]
 
 const REPLY = [
-  'Done. The note for Kei:',
+  'Done. The note for Ben:',
   '',
   '```draft',
-  'Hi Kei.',
+  'Hi Ben.',
   '```',
   '',
   '🔴 **Needs you:**',

@@ -5,8 +5,8 @@ import { itemsSaid, needsYou, nothingNeeded, offers, quotable } from './parse'
 import { BOLD_RED, NUMBERED, QUALIFIED, QUOTA } from '../fixtures/blocks'
 
 test('a bold title ending in a full stop, then its quoted replies, offers them', () => {
-  const asked = needsYou('🔴 **Needs you:**\n1. **Cap.** "25" (recommended) or "50"\n2. **Deploy.** "go: deploy paper hype_fade" or "hold"')
-  expect(asked[1]).toMatchObject({ title: 'Deploy', options: ['go: deploy paper hype_fade', 'hold'] })
+  const asked = needsYou('🔴 **Needs you:**\n1. **Cap.** "25" (recommended) or "50"\n2. **Deploy.** "go: deploy paper demo_algo" or "hold"')
+  expect(asked[1]).toMatchObject({ title: 'Deploy', options: ['go: deploy paper demo_algo', 'hold'] })
 })
 
 test('only a reply the agent quotes and offers is a chip; the rest is answered in words', () => {
@@ -38,7 +38,7 @@ test('a bullet opening with its quoted reply offers it; an aside recommending on
   const block = `🔴 **Needs you:**
 
 1. **Take-leg panels for native make_take.** Reply "build make_take panels when #995 lands" (recommended) or "not now".
-2. **Python-only Grafana code once the last Python Polymarket instance stops.**
+2. **Python-only Grafana code once the last Python Marketdemo instance stops.**
    - "delete Python code" (recommended): less code, and old Python runs show only generic panels.
    - "keep Python code": old Python runs stay fully viewable, and the dead code stays.
 3. **Tardis meter journal read:** Reply "leave it" (the fixer recommends this) or "fix the journal read".`
@@ -84,22 +84,22 @@ test('a quote after a colon is a reply only after a reply word or an `or …:` c
 test('decisions numbered in bold paragraphs are each a decision; a section numbered afresh after them is not', () => {
   const block = `🔴 **Needs you:**
 
-**1. Send the email.** Address it to support@polymarket.com.
+**1. Send the email.** Address it to support@example.com.
 
 **2. Decide whether to keep "colocated in London" in the email.** It could get a geoblock review. Reply \`"drop London"\` (recommended) or \`"keep London"\`.
 
-> Hi Polymarket team,`
+> Hi Marketdemo team,`
   expect(needsYou(block)).toEqual([
     { n: 1, title: 'Send the email', options: [], recommended: undefined },
     { n: 2, title: 'Decide whether to keep "colocated in London" in the email', options: ['drop London', 'keep London'], recommended: 'drop London' },
   ])
-  const report = '🔴 **Needs you:**\n1. **Approve #38.**\n2. **Send Kei the reply.**\n\n**1. ro02 weekdays: ready**\n- **Name check:** fine.'
-  expect(needsYou(report).map(d => d.title)).toEqual(['Approve #38', 'Send Kei the reply'])
+  const report = '🔴 **Needs you:**\n1. **Approve #38.**\n2. **Send Ben the reply.**\n\n**1. ro02 weekdays: ready**\n- **Name check:** fine.'
+  expect(needsYou(report).map(d => d.title)).toEqual(['Approve #38', 'Send Ben the reply'])
 })
 
 test('a quoted reply on a line of its own is a reply', () => {
-  for (const line of ['`"go: restart live hype_fade"`', '"go: restart live hype_fade"', '"go: restart live hype_fade".'])
-    expect(needsYou(`🔴 **Needs you:**\n1. **Go.** It stops B3.\n   ${line}`)[0]?.options).toEqual(['go: restart live hype_fade'])
+  for (const line of ['`"go: restart live demo_algo"`', '"go: restart live demo_algo"', '"go: restart live demo_algo".'])
+    expect(needsYou(`🔴 **Needs you:**\n1. **Go.** It stops B3.\n   ${line}`)[0]?.options).toEqual(['go: restart live demo_algo'])
   expect(needsYou('🔴 **Needs you:** restart it. It stops B3. "go: restart"')[0]?.options).toEqual(['go: restart'])
 })
 
@@ -160,7 +160,7 @@ test('a 🔴 Needs you mark opens a line; one in a sentence or a quoted draft as
   const asks = (mark: string) => needsYou(`${mark}\n1. **Merge?** "yes" (recommended) or "no"`).map(d => d.title)
   for (const mark of ['🔴 **Needs you**:', '🔴 Needs you (2):', '## 🔴 Needs you']) expect(asks(mark)).toEqual(['Merge?'])
   expect(needsYou('No 🔴 Needs you items remain; "yes" (recommended) was taken.')).toEqual([])
-  expect(needsYou('Drafted for Kei:\n\n> 🔴 **Needs you:** approve? "yes" (recommended) or "no"')).toEqual([])
+  expect(needsYou('Drafted for Ben:\n\n> 🔴 **Needs you:** approve? "yes" (recommended) or "no"')).toEqual([])
   // On a list item the mark asks too, and its block is that item's own lines, not its siblings'.
   const listed = '- Merged #12.\n- 🔴 **Needs you:** **Stop mm-live.** Reply "go" or "keep".\n  It holds no position.\n- Then tell me "started".'
   expect(needsYou(listed)).toEqual([{ n: 1, title: 'Stop mm-live', options: ['go', 'keep'], recommended: undefined }])
@@ -237,7 +237,7 @@ test('quotable lines are what the terminal shows, without code', () => {
 // The owner's host-arch block (2026-10-28): the phone showed item 1 as "Right before you" with a "research" chip.
 const HOST_ARCH = `🔴 **Needs you:**
 1. **Right before you say "research":** log in to AWS SSO. If the login lapses mid-run, Control reads fail and the deploy script stops.
-   \`! aws sso login --sso-session vvs-sso\`
+   \`! aws sso login --sso-session vox-sso\`
 2. **If you want step 4 the same day:** give the signal by about 12:55Z. Later than that, step 4 waits for its next allowed window.
 3. **Review infra.aws#2922 and #2923.** They're ready and unmerged, for tomorrow's go.
 4. **Restart Docker Desktop and the DisplayLink driver.** Together they hold about 25 GB, which caused today's push stalls; restarting them doesn't touch trading.
@@ -252,7 +252,7 @@ test('a reply named in a clause saying when to act is no chip of that item; "x" 
 test("the session file's item is the whole item, its command apart to copy", () => {
   expect(itemsSaid(HOST_ARCH).get(1)).toMatchObject({
     text: '**Right before you say "research":** log in to AWS SSO. If the login lapses mid-run, Control reads fail and the deploy script stops.',
-    commands: ['aws sso login --sso-session vvs-sso'],
+    commands: ['aws sso login --sso-session vox-sso'],
   })
   expect(itemsSaid('🔴 **Needs you:** restart it.\n! sudo launchctl kickstart -k system/x').get(1)).toMatchObject({ text: 'restart it.', commands: ['sudo launchctl kickstart -k system/x'] })
   // A command in a fence is a command too; a nested list and a paragraph keep their shape.
@@ -272,7 +272,7 @@ test('a clause saying when to act offers none of the replies it names, however m
 // The owner's host-arch block (2026-10-29, live acceptance 3): replies alone on their line, in code spans, drew no chip,
 // so the phone showed the grant as code text with no button.
 const HOST_ARCH_GRANT = `🔴 **Needs you:**
-1. **Make London a native host (step 5)?** It restarts live g5-live and its shadow again (~17-20 s without orders), so the earliest is after the pilot and Kei's A/B test (after 05:45Z). It needs your per-instance go.
+1. **Make London a native host (step 5)?** It restarts live g5-live and its shadow again (~17-20 s without orders), so the earliest is after the pilot and Ben's A/B test (after 05:45Z). It needs your per-instance go.
    \`"go: restart live poly-btc-g5-live for step 5 after the pilot"\` or \`"step 5 later"\``
 
 test('a line of quoted replies alone offers each of them, a grant among them', () => {

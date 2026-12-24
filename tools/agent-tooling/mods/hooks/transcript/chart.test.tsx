@@ -94,7 +94,7 @@ test('a chart reply on the terminal shows the fence while mermaid.py draws it, t
   const image = await ui.find({ type: 'Image' })
   expect(image?.props).toMatchObject({ source: { file: DRAWN.file, format: 'png', generation: NOW + 500 }, columns: 97, rows: 20, alt: DRAWN.alt })
   // The prose around it is the engine's markdown, its source characters unchanged; the fence is gone.
-  // No ⏺ before the reply (Kei, 2026-10-29).
+  // No ⏺ before the reply (Ben, 2026-10-29).
   expect(await ui.find({ type: 'Text', text: '⏺' })).toBeUndefined()
   const md = await ui.findAll({ type: 'Markdown' })
   expect(md.map(m => m.text)).toEqual(['Latency halved after the pinning change.', 'Next: roll it to prod.'])

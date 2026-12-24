@@ -13,14 +13,14 @@ const message = (text: string) =>
   }) as const
 
 test('a pull request named as owner/repo#n links to it, each number of a chain to its own', () => {
-  expect(linked('Merged kaza/vending-id-austria#630-#633 and octo/cat#3/#4.')).toBe(
-    `Merged [kaza/vending-id-austria#630](${GH}/kaza/vending-id-austria/issues/630)-[#633](${GH}/kaza/vending-id-austria/issues/633)` +
+  expect(linked('Merged acme/shop-app#630-#633 and octo/cat#3/#4.')).toBe(
+    `Merged [acme/shop-app#630](${GH}/acme/shop-app/issues/630)-[#633](${GH}/acme/shop-app/issues/633)` +
       ` and [octo/cat#3](${GH}/octo/cat/issues/3)/[#4](${GH}/octo/cat/issues/4).`,
   )
   expect(linked('(agent-tooling#186)')).toBe(`([agent-tooling#186](${GH}/wendelinwemhoener/agent-tooling/issues/186))`)
 })
 
-test('a short or bare repository name is never guessed into a link (Almir 2026-12-03: te#633 for a vend-id PR linked to vvs-capital)', () => {
+test('a short or bare repository name is never guessed into a link (Almir 2026-12-03: te#633 for a PR linked to vox-capital)', () => {
   for (const md of ['Merged te#633 and pe#1056.', 'infra.aws#899', 'trading.executors#1774', 'lighter-rs#5', '.github-private#2'])
     expect(linked(md)).toBe(md)
 })
