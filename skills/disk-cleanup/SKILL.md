@@ -22,40 +22,17 @@ cd ~ && du -sh -x .[!.]* * 2>/dev/null | sort -rh | head -25    # the big folder
 du -sh -x /private/var/folders/*/*/X /private/tmp/claude-* ~/Library/Containers/com.docker.docker 2>/dev/null
 ```
 
-## 2. Worktrees
+## 2. Worktrees and branches
 
-Usually the biggest item: every worktree carries its own `node_modules`, 1 to 2 GB each.
-
-The rule (Almir 2026-12-23): "as long as we are not loosing work, and they are not touched in the last 24hrs please
-delete it".
+Usually the biggest item: every worktree carries its own `node_modules`, 1 to 2 GB each. This step is the
+`worktree-sweep` skill: run it and follow its `SKILL.md` for the verdicts and the `ask` rows.
 
 ```bash
-python3 ~/.claude/skills/disk-cleanup/worktrees.py            # report only, every repository under ~/Documents/GitHub
-python3 ~/.claude/skills/disk-cleanup/worktrees.py --remove   # the same report, then remove the "delete" rows
+python3 ~/.claude/skills/worktree-sweep/worktrees.py            # report only
+python3 ~/.claude/skills/worktree-sweep/worktrees.py --remove   # the same report, then remove the "delete" rows
 ```
 
-| Verdict | Means | What `--remove` does |
-|---|---|---|
-| `keep` | Touched in the last 24 hours (a commit, a changed file, a checkout, its creation), or a process runs inside | Nothing |
-| `delete` | Untouched, nothing uncommitted, no unfinished rebase or merge, and its commits are on its local branch or merged | Removes the folder. The local branch goes too when it is merged; otherwise it stays, so no commit is lost |
-| `ask` | Untouched, but it holds something that may exist nowhere else: uncommitted files, an unfinished rebase or merge, or unmerged commits on a detached HEAD | Nothing. Almir decides per worktree |
-
-- **For every `ask` row, show Almir what exists only there** before he decides:
-  `git -C <worktree> --no-optional-locks status --short` and `git -C <worktree> log --oneline HEAD --not --remotes`.
-  An uncommitted file worth keeping can be committed on the worktree's own branch first; the branch stays when the
-  folder goes (2026-12-23: a 1,008-line spec had been staged, never committed, for eight months).
-- **`in use` that never ends** is usually a leftover test server, not an agent. See them with
-  `lsof -a -d cwd -u "$USER" -Fpcn | grep -B2 <worktree>` (2026-12-23: 22 node test servers, two days old, in worktrees
-  that were long merged).
-- **Exit code 1 with a `check failed` line** means `git fetch` or `gh pr list` failed for that repository. Its rows are
-  judged on what is known locally, which only errs towards keeping a branch.
-- **"Touched" ignores the index and the reflog** on purpose: `git status` rewrites the one and `git gc` the other, so on
-  2026-12-23 every worktree looked active although nobody had worked in most of them for two days.
-
-- **`--remove` checks again right before each removal** (same commit, same branch, no process inside, nothing
-  uncommitted) and prints `NOT removed: <worktree>: <reason>` for the ones that changed while the list was built.
-
-Tests: `python3 -m unittest test_worktrees` in this folder. Reviewed by GPT Astra on 2026-12-23.
+It also runs by itself every morning; yesterday's report is `~/Library/Logs/worktree-sweep/latest.txt`.
 
 ## 3. Docker
 

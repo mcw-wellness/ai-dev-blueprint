@@ -424,5 +424,191 @@ class Remove(unittest.TestCase):
             self.assertEqual(branches(repo), ["main", "origin/main"])
 
 
+
+
+def audit_branches(tmp, now=A_DAY_LATER, **kwargs):
+    options = {"fetch": False, "merged_prs": lambda repo: set()}
+    options.update(kwargs)
+    return worktrees.audit_branches(Path(tmp).resolve() / "code", now=now, **options)
+
+
+def branch_from_main(repo, name, filename=None, at=START):
+    """A local branch that is checked out nowhere, with one commit of its own when a filename is given."""
+    git(repo, "branch", name)
+    if filename:
+        path = add_worktree_for(repo, name)
+        commit(path, filename, at=at)
+        git(repo, "worktree", "remove", str(path))
+
+
+def add_worktree_for(repo, branch):
+    path = repo.parent / "repo.worktrees" / branch.replace("/", "-")
+    git(repo, "worktree", "add", str(path), branch)
+    return path
+
+
+class Branches(unittest.TestCase):
+    def test_merged_branch_without_a_worktree_untouched_for_a_day_is_marked_delete(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_repo(tmp)
+            branch_from_main(repo, "feat/VAULT-1-done", "a.txt")
+            git(repo, "push", "origin", "feat/VAULT-1-done:main")
+            git(repo, "fetch", "origin")
+
+            rows = audit_branches(tmp)
+
+            self.assertEqual([(r.name, r.verdict) for r in rows], [("feat/VAULT-1-done", "delete")])
+
+    def test_unmerged_branch_is_marked_open_and_never_delete(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_repo(tmp)
+            branch_from_main(repo, "feat/VAULT-2-half", "a.txt")
+
+            rows = audit_branches(tmp)
+
+            self.assertEqual([(r.name, r.verdict, r.unmerged) for r in rows], [("feat/VAULT-2-half", "open", 1)])
+
+    def test_merged_branch_with_a_commit_in_the_last_day_is_kept(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_repo(tmp)
+            branch_from_main(repo, "feat/VAULT-3-fresh", "a.txt", at=A_DAY_LATER - HOUR)
+            git(repo, "push", "origin", "feat/VAULT-3-fresh:main")
+            git(repo, "fetch", "origin")
+
+            rows = audit_branches(tmp)
+
+            self.assertEqual([r.verdict for r in rows], ["keep"])
+
+    def test_branch_checked_out_in_the_main_folder_or_a_worktree_is_not_listed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_repo(tmp)
+            add_worktree(repo, "in-a-worktree")
+
+            self.assertEqual(audit_branches(tmp), [])
+
+    def test_local_default_branch_is_not_listed_when_another_branch_is_checked_out(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_repo(tmp)
+            git(repo, "checkout", "-b", "work")
+
+            self.assertEqual(audit_branches(tmp), [])
+
+    def test_branch_of_a_pull_request_merged_at_its_commit_is_marked_delete(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_repo(tmp)
+            branch_from_main(repo, "feat/VID-9-squashed", "a.txt")
+            head = git(repo, "rev-parse", "feat/VID-9-squashed")
+
+            rows = audit_branches(tmp, merged_prs=lambda repo: {head})
+
+            self.assertEqual([r.verdict for r in rows], ["delete"])
+
+    def test_nothing_counts_as_merged_when_the_pull_requests_could_not_be_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_repo(tmp)
+            branch_from_main(repo, "feat/VID-9-squashed", "a.txt")
+
+            def broken(repo):
+                raise RuntimeError("gh pr list: no network")
+
+            rows = audit_branches(tmp, merged_prs=broken)
+
+            self.assertEqual([(r.verdict, bool(r.problem)) for r in rows], [("open", True)])
+
+    def test_ticket_is_read_from_the_branch_name_in_any_case(self):
+        self.assertEqual(worktrees.ticket("feat/vault-103-passkeys"), "VAULT-103")
+        self.assertEqual(worktrees.ticket("task/MKT-28"), "MKT-28")
+        self.assertEqual(worktrees.ticket("fix/pms-docs5-findings"), "")
+        self.assertEqual(worktrees.ticket(None), "")
+        self.assertEqual(worktrees.ticket("ch-paas/cloud-backup-20260806"), "")
+        self.assertEqual(worktrees.ticket("experiment/replica-scaling-fix-2026-05-26"), "")
+
+    def test_remote_branches_already_merged_are_listed_without_the_default_branch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_repo(tmp)
+            git(repo, "push", "origin", "main:old-and-merged")
+            branch_from_main(repo, "still-open", "a.txt")
+            git(repo, "push", "origin", "still-open")
+            git(repo, "fetch", "origin")
+
+            self.assertEqual(worktrees.merged_remote_branches(repo), ["old-and-merged"])
+
+
+class RemoveBranches(unittest.TestCase):
+    def test_delete_branches_go_and_open_ones_stay(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_repo(tmp)
+            branch_from_main(repo, "done", "a.txt")
+            git(repo, "push", "origin", "done:main")
+            git(repo, "fetch", "origin")
+            branch_from_main(repo, "half", "b.txt")
+
+            failures = worktrees.remove_branches(audit_branches(tmp))
+
+            self.assertEqual(failures, [])
+            self.assertEqual(branches(repo), ["half", "main"])
+
+    def test_branch_that_got_a_commit_after_the_audit_is_reported_and_left_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_repo(tmp)
+            branch_from_main(repo, "done", "a.txt")
+            git(repo, "push", "origin", "done:main")
+            git(repo, "fetch", "origin")
+            rows = audit_branches(tmp)
+            path = add_worktree_for(repo, "done")
+            commit(path, "late.txt")
+            git(repo, "worktree", "remove", str(path))
+
+            failures = worktrees.remove_branches(rows)
+
+            self.assertEqual(len(failures), 1)
+            self.assertIn("done", branches(repo))
+
+    def test_branch_that_was_checked_out_after_the_audit_is_reported_and_left_alone(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_repo(tmp)
+            branch_from_main(repo, "done", "a.txt")
+            git(repo, "push", "origin", "done:main")
+            git(repo, "fetch", "origin")
+            rows = audit_branches(tmp)
+            add_worktree_for(repo, "done")
+
+            failures = worktrees.remove_branches(rows)
+
+            self.assertEqual(len(failures), 1)
+            self.assertIn("done", branches(repo))
+
+    def test_branch_that_shares_its_name_with_a_tag_is_still_judged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_repo(tmp)
+            branch_from_main(repo, "release", "a.txt")
+            git(repo, "tag", "release", "main")
+
+            rows = audit_branches(tmp)
+
+            self.assertEqual([(r.name, r.verdict) for r in rows], [("release", "open")])
+
+    def test_nothing_is_deleted_when_origin_has_another_default_branch_than_recorded_here(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_repo(tmp)
+            branch_from_main(repo, "done", "a.txt")
+            git(repo, "push", "origin", "done:main")
+            git(repo, "push", "origin", "main:trunk")
+            git(Path(tmp).resolve() / "origin.git", "symbolic-ref", "HEAD", "refs/heads/trunk")
+
+            rows = audit_branches(tmp, fetch=True)
+
+            self.assertEqual([(r.verdict, bool(r.problem)) for r in rows], [("open", True)])
+
+    def test_fetch_does_not_prune_local_branches_of_a_repository_that_fetches_into_them(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_repo(tmp)
+            branch_from_main(repo, "only-here", "a.txt")
+            git(repo, "config", "remote.origin.fetch", "+refs/heads/*:refs/heads/*")
+
+            audit_branches(tmp, fetch=True)
+
+            self.assertIn("only-here", branches(repo))
+
 if __name__ == "__main__":
     unittest.main()
