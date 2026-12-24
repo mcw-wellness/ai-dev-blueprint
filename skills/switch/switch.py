@@ -3,13 +3,17 @@
 
 `switch.py <profile>`   (run by /switch, inside the session) leaves a request for this terminal tab
                         and ends Claude.
+`switch.py --browser`   (run by /browser) the same, onto the profile named in ~/.claude/browser-profile: the
+                        account the Chrome extension is signed in to. The active profile is left alone, so
+                        plain `claude` keeps opening what it opened before.
 `switch.py resume <f>`  (run by tools/claude-router/claude-session once Claude has exited) copies the
                         now-complete transcript into the target profile, makes it the active profile
-                        and resumes the conversation there. No launcher and no router: the window
+                        (not after a /browser) and resumes the conversation there. No launcher and no router: the window
                         keeps the colour it started with (Almir, 2026-12-05).
 """
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -46,13 +50,30 @@ def set_active(home: Path, target):
     (home / ".claude" / "active-profile").write_text(f"{target}\n")
 
 
-def write_request(home: Path, tty, target, sid, cwd, now=None):
+def activate(home: Path, req):
+    """After a /switch the target is what plain `claude` opens next; after a /browser it is not."""
+    if not req.get("keep_active"):
+        set_active(home, req["target"])
+
+
+def browser_profile(home: Path):
+    """The profile whose account the Chrome extension is signed in to: one name in ~/.claude/browser-profile."""
+    f = home / ".claude" / "browser-profile"
+    if not f.is_file():
+        raise SystemExit(f"no {f}: write the browser profile's name into it (echo <profile> > {f})")
+    name = f.read_text().strip().removeprefix("claude-")
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
+        raise SystemExit(f"{f} must hold one profile name and nothing else, it holds {f.read_text()!r}")
+    return name
+
+
+def write_request(home: Path, tty, target, sid, cwd, now=None, keep_active=False):
     """Ask the claude-session wrapper of terminal tab `tty` to resume `sid` on `target`."""
     if not tty or tty == "??":
         raise SystemExit("this Claude has no terminal tab, so nothing can restart it in place")
     f = home / ".claude" / "switch-requests" / tty
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(json.dumps({"target": target, "sid": sid, "cwd": cwd,
+    f.write_text(json.dumps({"target": target, "sid": sid, "cwd": cwd, "keep_active": keep_active,
                              "at": time.time() if now is None else now}))
     return f
 
@@ -89,7 +110,7 @@ def resume_exec(home: Path, target, sid, env):
     return cmd, env
 
 
-def request(target):
+def request(target, keep_active=False):
     config = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
     current = config.name.removeprefix(".claude-") if config.name != ".claude" else "default"
     if target == current:
@@ -101,12 +122,12 @@ def request(target):
                      config / "sessions")
     if os.environ.get("CLAUDE_SESSION_WRAPPED") != "1":
         prepare_resume(Path.home(), target, s["sessionId"])  # copied now, so the by-hand resume finds it
-        set_active(Path.home(), target)
+        activate(Path.home(), {"target": target, "keep_active": keep_active})
         raise SystemExit("this window's Claude was not started through claude-session, so nothing would "
                          "restart it. The conversation is already copied. Type /exit, then run:\n  "
                          f"cd {shlex.quote(s['cwd'])} && " + shlex.join(resume_command(target, s["sessionId"])))
     os.kill(s["pid"], 0)  # fails loud now if we may not signal Claude, instead of silently later
-    write_request(Path.home(), ps("tty", s["pid"]), target, s["sessionId"], s["cwd"])
+    write_request(Path.home(), ps("tty", s["pid"]), target, s["sessionId"], s["cwd"], keep_active=keep_active)
     subprocess.Popen(["/bin/sh", "-c", f"sleep {KILL_DELAY_S}; kill -TERM {s['pid']}"],
                      start_new_session=True, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -116,7 +137,7 @@ def request(target):
 def resume(req_file):
     req = take_request(Path(req_file))
     prepare_resume(Path.home(), req["target"], req["sid"], move=True)  # Claude has ended: move the chat over
-    set_active(Path.home(), req["target"])
+    activate(Path.home(), req)
     os.chdir(req["cwd"])
     cmd, env = resume_exec(Path.home(), req["target"], req["sid"], os.environ)
     os.execve(cmd[0], cmd, env)
@@ -125,6 +146,8 @@ def resume(req_file):
 def main(argv):
     if len(argv) == 2 and argv[0] == "resume":
         resume(argv[1])
+    elif argv == ["--browser"]:
+        request(browser_profile(Path.home()), keep_active=True)
     elif len(argv) == 1:
         request(argv[0].removeprefix("claude-"))
     else:

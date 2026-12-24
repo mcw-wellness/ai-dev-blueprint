@@ -4,6 +4,10 @@
 profile's usage limit is reached. `/switch` alone shows each profile's weekly use. (Almir 2026-12-10, after
 `/switch claude-vox` answered "You've hit your 5-hour limit": "/switch must happen completely without Claude".)
 
+`/browser` is answered the same way: it runs `switch.py --browser`, which restarts the window on the profile named in
+`~/.claude/browser-profile` (the account the Chrome extension is signed in to) and leaves the active profile alone.
+(Almir 2026-12-24: "can we make a command for this? Switch to browser.")
+
 A Claude Code plugin whose hooks module answers the `switch` command itself (`command.run`), so the switch skill's
 prompt never reaches the model. Everything else (finding this Claude, the request for `claude-session`, resuming on the
 target profile) is `switch.py`, unchanged: see [../claude-router/README.md](../claude-router/README.md).

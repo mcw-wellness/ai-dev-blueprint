@@ -3,6 +3,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import switch
 
@@ -98,6 +99,80 @@ class ActiveProfile(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / ".claude").mkdir()
             switch.set_active(Path(d), "example2")
+            self.assertEqual((Path(d) / ".claude" / "active-profile").read_text(), "example2\n")
+
+
+class Browser(unittest.TestCase):
+    """/browser: the same restart as /switch, onto the profile named in ~/.claude/browser-profile (the account the
+    Chrome extension is signed in to), and plain `claude` keeps opening what it opened before."""
+    def test_browser_profile_is_read_from_its_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / ".claude").mkdir()
+            (Path(d) / ".claude" / "browser-profile").write_text("claude-example2\n")
+            self.assertEqual(switch.browser_profile(Path(d)), "example2")
+
+    def test_no_browser_profile_file_is_an_error_that_says_how_to_set_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(SystemExit) as e:
+                switch.browser_profile(Path(d))
+            self.assertIn("browser-profile", str(e.exception))
+
+    def test_a_browser_profile_file_without_one_plain_name_is_an_error_that_names_the_file(self):
+        for text in ("", "\n", "example2/\n", "example2\n# note\n", "../x\n"):
+            with tempfile.TemporaryDirectory() as d:
+                (Path(d) / ".claude").mkdir()
+                (Path(d) / ".claude" / "browser-profile").write_text(text)
+                with self.assertRaises(SystemExit) as e:
+                    switch.browser_profile(Path(d))
+                self.assertIn("browser-profile", str(e.exception))
+
+    def test_the_browser_command_asks_for_the_files_profile_and_keeps_the_active_one(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / ".claude").mkdir()
+            (Path(d) / ".claude" / "browser-profile").write_text("example2\n")
+            with mock.patch.object(switch.Path, "home", return_value=Path(d)), \
+                    mock.patch.object(switch, "request") as request:
+                switch.main(["--browser"])
+            request.assert_called_once_with("example2", keep_active=True)
+
+    def test_a_profile_named_browser_is_still_an_ordinary_switch_target(self):
+        with mock.patch.object(switch, "request") as request:
+            switch.main(["browser"])
+        request.assert_called_once_with("browser")
+
+    def test_request_hands_keep_active_to_the_request_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            (home / ".claude" / "sessions").mkdir(parents=True)
+            (home / ".claude-example2").mkdir()
+            session = {"pid": 300, "sessionId": "s1", "cwd": "/work"}
+            env = {"CLAUDE_SESSION_WRAPPED": "1"}
+            with mock.patch.object(switch.Path, "home", return_value=home), \
+                    mock.patch.dict(switch.os.environ, env, clear=True), \
+                    mock.patch.object(switch, "find_session", return_value=session), \
+                    mock.patch.object(switch, "ps", return_value="ttys001"), \
+                    mock.patch.object(switch.os, "kill"), \
+                    mock.patch.object(switch.subprocess, "Popen"):
+                switch.request("example2", keep_active=True)
+            req = json.loads((home / ".claude" / "switch-requests" / "ttys001").read_text())
+            self.assertEqual((req["target"], req["keep_active"]), ("example2", True))
+
+    def test_request_carries_keep_active(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = switch.write_request(Path(d), "ttys001", "example", "s1", "/work", keep_active=True)
+            self.assertTrue(json.loads(f.read_text())["keep_active"])
+
+    def test_a_browser_switch_leaves_the_active_profile_alone(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / ".claude").mkdir()
+            switch.set_active(Path(d), "default")
+            switch.activate(Path(d), {"target": "example2", "keep_active": True})
+            self.assertEqual((Path(d) / ".claude" / "active-profile").read_text(), "default\n")
+
+    def test_a_plain_switch_still_makes_the_target_active(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / ".claude").mkdir()
+            switch.activate(Path(d), {"target": "example2"})
             self.assertEqual((Path(d) / ".claude" / "active-profile").read_text(), "example2\n")
 
 

@@ -74,6 +74,13 @@ export const register: Register = (on) => {
     return { text: target ? out : `${out}\nType /switch <profile>.` }
   })
 
+  // /browser: the same restart, onto the profile of the account the Chrome extension is signed in to.
+  on('command.run', { command: 'browser' }, async ($) => {
+    const r = await $.process.run(run('switch/switch.py', '--browser'), { timeoutMs: 60_000 })
+    const out = [r.stdout.trim(), r.stderr.trim()].filter(Boolean).join('\n')
+    return { text: r.exitCode === 0 ? out : `browser switch failed (exit ${r.exitCode}):\n${out}` }
+  })
+
   on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
     const row = usageRow(await read($, hint), await read($, problem))
     if (!row) return next(e)
