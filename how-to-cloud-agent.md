@@ -60,6 +60,25 @@ sign-ins Almir gives it.
   Chrome, for both users.
 - Stop the tunnel: `launchctl bootout gui/$(id -u)/<label of the LaunchAgent>`.
 
+## Claude accounts on the box: claude-swap
+
+Claude Code on the box does not run on one account. It rotates over several Claude accounts with **claude-swap**
+(command `cswap`, https://github.com/realiti4/claude-swap), the same tool and the same accounts as on the Mac. Which
+accounts and their short names: the private file.
+
+- **Only in Almir's own user.** Claude Code and `cswap` are installed in that user's home (`~/.local/bin`), and
+  `cswap` manages the login in that user's `~/.claude`. The admin user has its own Claude Code with its own logins in
+  its own home. The two installations share nothing, so they do not touch each other.
+- **Always through `ssh <box>`, not `<box>-admin`.** Run as the admin user, `cswap` would change the login under that
+  user's running sessions.
+- **Each machine has its own sign-in per account** (`cswap login --email <address> --alias <short name>`, the link
+  is opened on the Mac and the code pasted back). A login is not copied from the Mac: the tokens renew themselves,
+  and a copy breaks one of the two sides.
+- **Limits:** `cswap list` shows every account with its 5-hour and weekly percentage, `cswap watch` is the live
+  view. The limit belongs to the account, so the Mac and the box draw from the same one.
+- **A switch** takes effect on the next message of a running session. The setting `claude.disableAccountDialog` is
+  on, so an unattended session is not stopped by „This session belongs to another account" after a switch.
+
 ## Take the box off again
 
 Tailscale admin console → Machines → the box → Remove. On the box: `sudo userdel -r <Almir's user>`.
