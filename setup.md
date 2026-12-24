@@ -41,19 +41,17 @@ So adopting the blueprint on a new machine only requires touching `~/.claude/` �
 > Codex homes, and the cross-tool review policy — is a step-by-step procedure in
 > [how-to-profiles.md](how-to-profiles.md). This section is the concept; that doc is the checklist.
 
-## Codex Instances
+## Codex: one profile only
 
-Codex uses the same isolation idea as Claude, keyed by `CODEX_HOME` instead of `CLAUDE_CONFIG_DIR`.
+There is exactly **one** Codex: the plain `codex` command, home `~/.codex/`, logged into Almir's private
+account (named in the private file). GPT Astra is this Codex. No other Codex homes, no `codex-<name>`
+launchers, never set `CODEX_HOME`. If `codex` fails on login, tell Almir; never fall back to another home.
+The Codex review policy ([codex-review-policy.md](codex-review-policy.md)) is symlinked into it as
+`~/.codex/AGENTS.md`.
 
-| Instance | Command | Config Dir | Account | Terminal Color |
-|---|---|---|---|---|
-| `<name>` | `codex-<name>` | `~/.codex-<name>/` | one account per instance | one colour per instance |
-| (default) | `codex` | `~/.codex/` | Default | Default |
-
-Each named home sets `cli_auth_credentials_store = "file"` in its `config.toml` so logins stay
-isolated. The Codex review policy ([codex-review-policy.md](codex-review-policy.md)) is symlinked
-into each home as `AGENTS.md`, so `git pull` in the blueprint updates it everywhere — same pattern as
-Claude's `CLAUDE.md`. Named Codex launchers run `codex --yolo`.
+Why (Almir 2026-12-24, after Claude ran a research job in a second Codex home whose login had expired
+months earlier): „use a standard codex … my private codex … I'm always using one and the same one.
+Eliminate all others."
 
 ## MCP Servers
 

@@ -2,7 +2,7 @@
 """ai-usage — remaining Claude Code / Codex quota for every local profile.
 
 Profiles: ~/.claude, ~/.claude-*  (credentials in macOS Keychain)
-          ~/.codex,  ~/.codex-*   (credentials in <home>/auth.json)
+          ~/.codex   (credentials in ~/.codex/auth.json; the only Codex home)
 
 Read-only: never refreshes or rewrites tokens (that would rotate them out
 from under the CLI). An expired access token is reported, not fixed —
@@ -254,7 +254,7 @@ def claude_report(d: Path) -> list[str]:
 # ---------- Codex ----------
 
 def codex_profiles():
-    return [HOME / ".codex"] + sorted(p for p in HOME.glob(".codex-*") if p.is_dir())
+    return [HOME / ".codex"]
 
 
 def codex_window(name: str, w: dict) -> str:
@@ -266,7 +266,7 @@ def codex_window(name: str, w: dict) -> str:
 def codex_report(d: Path) -> list[str]:
     f = d / "auth.json"
     if not f.exists():
-        return [f"{DIM}not logged in (no auth.json) — CODEX_HOME={d} codex login{RST}"]
+        return [f"{DIM}not logged in (no auth.json) — run: codex login{RST}"]
     a = json.loads(f.read_text())
     tok = a.get("tokens") or {}
     if not tok:

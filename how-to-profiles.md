@@ -32,16 +32,10 @@ Every named Claude launcher runs: `claude-session claude --dangerously-skip-perm
 is open; Claude Code's own caffeinate only covers active turns, so idle sessions slept on battery.
 Lid close still sleeps.
 
-### Codex — named instances + default
+### Codex — one profile
 
-My own Codex profiles: the same private file.
-
-| Name | Launcher | Config home (`CODEX_HOME`) | Account | Colour (hex / 16-bit RGB) |
-|---|---|---|---|---|
-| `<name>` | `codex-<name>` | `~/.codex-<name>/` | one account per profile | one colour per profile |
-| (default) | `codex` | `~/.codex/` | Default | terminal default |
-
-Every named Codex launcher runs: `codex --yolo`.
+One Codex only: the plain `codex` command, home `~/.codex/`, Almir's private account (see
+[setup.md](setup.md) §Codex). No named Codex homes or launchers.
 
 `--dangerously-skip-permissions` (Claude) and `--yolo` (Codex) are **intentional** — these are
 developer machines and I keep planning + video-recording + the full autonomous loop. Don't strip
@@ -57,27 +51,22 @@ helper (paste into a shell on the new machine):
 ```bash
 mkdir -p ~/bin
 
-# mk-launcher <tool> <name> <R> <G> <B>
-#   tool = claude | codex ; name = profile name ; R/G/B = 16-bit terminal colour
+# mk-launcher <name> <R> <G> <B>
+#   name = Claude profile name ; R/G/B = 16-bit terminal colour
 mk-launcher() {
-  local tool="$1" name="$2" r="$3" g="$4" b="$5"
-  local path="$HOME/bin/${tool}-${name}"
+  local name="$1" r="$2" g="$3" b="$4"
+  local path="$HOME/bin/claude-${name}"
   {
     echo '#!/bin/bash'
-    echo "# ${tool} - ${name} instance"
+    echo "# claude - ${name} instance"
     echo "osascript -e 'tell application \"Terminal\" to set background color of selected tab of front window to {${r}, ${g}, ${b}}' 2>/dev/null"
-    if [ "$tool" = claude ]; then
-      echo "CLAUDE_CONFIG_DIR=\"\$HOME/.claude-${name}\" CLAUDE_INSTANCE=\"${name}\" exec \"\$HOME/bin/claude-session\" claude --dangerously-skip-permissions --verbose \"\$@\""
-    else
-      echo "CODEX_HOME=\"\$HOME/.codex-${name}\" exec codex --yolo \"\$@\""
-    fi
+    echo "CLAUDE_CONFIG_DIR=\"\$HOME/.claude-${name}\" CLAUDE_INSTANCE=\"${name}\" exec \"\$HOME/bin/claude-session\" claude --dangerously-skip-permissions --verbose \"\$@\""
   } > "$path"
   chmod +x "$path"
   echo "wrote $path"
 }
 
-mk-launcher claude <name> <R> <G> <B>   # one line per profile in the private file
-mk-launcher codex  <name> <R> <G> <B>
+mk-launcher <name> <R> <G> <B>   # one line per Claude profile in the private file
 ```
 
 Ensure `~/bin` is on `PATH` (add `export PATH="$HOME/bin:$PATH"` to `~/.zshrc` if it isn't). On WSL
@@ -128,29 +117,14 @@ Then per instance:
 
 ---
 
-## Step 3 — Codex instances
-
-Codex isolates by `CODEX_HOME` (the same idea as `CLAUDE_CONFIG_DIR`). For each named Codex profile:
+## Step 3 — Codex (one profile)
 
 ```bash
-for name in <name> <name> …; do
-  mkdir -p ~/.codex-$name
-  # Sync the cross-tool review policy from the blueprint (see Step 4)
-  ln -sf ~/Documents/GitHub/ai-dev-blueprint/codex-review-policy.md ~/.codex-$name/AGENTS.md
-done
+codex login   # once, with Almir's private account
+ln -sf ~/Documents/GitHub/ai-dev-blueprint/codex-review-policy.md ~/.codex/AGENTS.md
 ```
 
-Then per home:
-1. **Log in isolated:** `codex-<name>` once. Each home's `config.toml` must contain
-   `cli_auth_credentials_store = "file"` so logins don't bleed across homes.
-2. **`config.toml`** — minimal per home:
-   ```toml
-   # Keep this profile's login isolated from other Codex homes.
-   cli_auth_credentials_store = "file"
-   # model / reasoning inherit sensible defaults; add [projects."…"] trust entries as you go.
-   ```
-   The **default** `~/.codex/config.toml` is the heavy one (model `gpt-5.6-sol`, reasoning `high`,
-   the ChatGPT-desktop plugins/MCP). The named homes stay lean.
+`~/.codex/config.toml` holds the model and reasoning defaults. No other Codex homes.
 
 ---
 
@@ -163,7 +137,7 @@ encode. Keep both in sync from the blueprint:
   Fable session arbitrates**. Gemini is out of reviews (cost, Almir 2026-11-24). Source: `tool-usage.md` / `how-to-review-code.md` (auto-loaded via `AGENTS.md`).
 - **Codex** reviews with **Fable**, runs Claude read-only through the authenticated
   review profile (named in the private file) using Fable, and **Fable arbitrates (never Opus)**. Source:
-  [`codex-review-policy.md`](codex-review-policy.md), symlinked into each `~/.codex*/AGENTS.md`
+  [`codex-review-policy.md`](codex-review-policy.md), symlinked into `~/.codex/AGENTS.md`
   (Step 3).
 
 **Fable is the final arbiter across both tools.** Opus is the primary driver, not the arbiter.
@@ -175,7 +149,7 @@ encode. Keep both in sync from the blueprint:
 | Tool | Role | Install / auth |
 |---|---|---|
 | **Gemini CLI** | **Web research (Flash) — required.** Not a reviewer since 2026-11-24 (cost). CLI-only (no MCP). | `/gemini` skill wraps the CLI; auth via `gemini` login or `GEMINI_API_KEY`. |
-| **Codex CLI** | Independent reviewer + second driver | `brew install`/npm; `codex login` per home. |
+| **Codex CLI** | Independent reviewer + second driver | `brew install`/npm; `codex login` once (one profile, `~/.codex`). |
 | **coreutils** (`gtimeout`) | 45-min hard limit on Codex/Gemini calls | `brew install coreutils`. |
 | **CodeRabbit CLI** | Convention/lint-class review | local `coderabbit review --light --committed --base main`. |
 | **Cursor** (`/cursor`) | **Optional** third reviewer — reintroducing, experimental. | Composer 2.5 only. Not required in the default loop. |
@@ -188,12 +162,12 @@ encode. Keep both in sync from the blueprint:
 ```bash
 echo $CLAUDE_INSTANCE            # inside a claude-<name> session → the name
 claude-<name> --version         # each launcher resolves + auth works
-codex-<name> --version
+codex --version
 gemini --version                 # web-research link is live
 ```
 
 Per-profile: launch it, confirm the terminal colour, confirm the account, confirm skip-permissions
-is active (no permission prompts), and — for Codex homes — confirm `~/.codex-<name>/AGENTS.md`
+is active (no permission prompts), and confirm `~/.codex/AGENTS.md`
 resolves to the blueprint policy.
 
 ## Related

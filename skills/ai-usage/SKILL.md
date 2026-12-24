@@ -14,8 +14,8 @@ Run:
 python3 ~/.claude/skills/ai-usage/ai-usage.py
 ```
 
-It discovers every Claude profile (`~/.claude`, `~/.claude-*`) and Codex profile (`~/.codex`,
-`~/.codex-*`) on this machine and, per profile, prints: logged-in email and plan, login expiry,
+It discovers every Claude profile (`~/.claude`, `~/.claude-*`) and the one Codex
+profile (`~/.codex`) on this machine and, per profile, prints: logged-in email and plan, login expiry,
 and each limit's % used with its reset time (session 5h, weekly, per-model weekly such as Fable,
 Codex primary/secondary windows, credits, extra usage).
 

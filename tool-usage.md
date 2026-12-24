@@ -28,8 +28,8 @@ Which AI handles which job, and why. The short answer: use multiple models for i
     explicitly rather than relying on the default. (Confirmed 2026-07-29.)
 - **Perplexity is removed.** Do not reinstall or call it.
 - **"Ask Codex" / "check with Codex"** always goes through the `/codex-review` skill, never a standalone tool.
-- **An agent calling Codex uses the plain default `codex` command** (`codex exec …`), never a profile launcher
-  (`codex-<name>`). The prompt goes in as an argument or on stdin with `-`; a call that waits on stdin
+- **An agent calling Codex uses the plain default `codex` command** (`codex exec …`), home `~/.codex`, Almir's
+  private account. It is the only Codex: never set `CODEX_HOME`; the other homes were removed 2026-12-24. The prompt goes in as an argument or on stdin with `-`; a call that waits on stdin
   hangs forever. (Almir, 2026-11-15: a profile launcher had an expired login, two calls hung 30 min, then 401.
   Again 2026-11-20: a review sent to it died on 401 — no `auth.json` in its home; Almir: „use codex
   standard not [the profile launcher], and document this".)

@@ -1,7 +1,7 @@
 # User-level review policy (Codex)
 
-*Canonical source for Codex's cross-tool review chain. Symlink this into each Codex home:*
-*`ln -sf ~/Documents/GitHub/ai-dev-blueprint/codex-review-policy.md ~/.codex-<name>/AGENTS.md`.*
+*Canonical source for Codex's cross-tool review chain. Symlinked into the one Codex home:*
+*`ln -sf ~/Documents/GitHub/ai-dev-blueprint/codex-review-policy.md ~/.codex/AGENTS.md`.*
 *The Claude-side equivalent lives in [`tool-usage.md`](tool-usage.md) — the two chains differ on*
 *purpose; keep both accurate.*
 
