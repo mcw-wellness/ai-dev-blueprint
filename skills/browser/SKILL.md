@@ -26,6 +26,6 @@ action of the turn: nothing after it gets done.
   the browser profile in a window without the browser, `/browser` restarts it in place with it.
 - "this session is already on … with the browser switched on" means there is nothing to restart. If the browser tools still do not
   connect, it is the extension, not the profile: the `chrome-troubleshooting` skill.
-- Back to where the window came from: `/switch <profile>`.
+- Back to where the window came from: `/back`.
 
 How the restart works: [tools/claude-router/README.md](../../tools/claude-router/README.md).

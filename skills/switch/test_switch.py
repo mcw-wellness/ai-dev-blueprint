@@ -133,7 +133,7 @@ class Browser(unittest.TestCase):
             with mock.patch.object(switch.Path, "home", return_value=Path(d)), \
                     mock.patch.object(switch, "request") as request:
                 switch.main(["--browser"])
-            request.assert_called_once_with("example2", keep_active=True)
+            request.assert_called_once_with("example2", keep_active=True, chrome=True)
 
     def test_a_profile_named_browser_is_still_an_ordinary_switch_target(self):
         with mock.patch.object(switch, "request") as request:
@@ -171,7 +171,7 @@ class Browser(unittest.TestCase):
                 mock.patch.object(switch, "ps", side_effect=lambda f, p: args if f == "args" else "ttys001"), \
                 mock.patch.object(switch.os, "kill"), \
                 mock.patch.object(switch.subprocess, "Popen"):
-            switch.request("example2", keep_active=True)
+            switch.request("example2", keep_active=True, chrome=True)
 
     def test_on_the_browser_profile_without_the_browser_it_restarts_in_place(self):
         with tempfile.TemporaryDirectory() as d:
@@ -195,8 +195,15 @@ class Browser(unittest.TestCase):
 
     def test_request_carries_keep_active(self):
         with tempfile.TemporaryDirectory() as d:
+            f = switch.write_request(Path(d), "ttys001", "example", "s1", "/work", keep_active=True, chrome=True)
+            req = json.loads(f.read_text())
+            self.assertEqual((req["keep_active"], req["chrome"]), (True, True))
+
+    def test_request_without_flags_has_them_off(self):
+        with tempfile.TemporaryDirectory() as d:
             f = switch.write_request(Path(d), "ttys001", "example", "s1", "/work", keep_active=True)
             self.assertTrue(json.loads(f.read_text())["keep_active"])
+            self.assertFalse(json.loads(f.read_text())["chrome"])
 
     def test_a_browser_switch_leaves_the_active_profile_alone(self):
         with tempfile.TemporaryDirectory() as d:
@@ -210,6 +217,71 @@ class Browser(unittest.TestCase):
             (Path(d) / ".claude").mkdir()
             switch.activate(Path(d), {"target": "example2"})
             self.assertEqual((Path(d) / ".claude" / "active-profile").read_text(), "example2\n")
+
+
+class Back(unittest.TestCase):
+    """/back: /browser writes down the profile the window came from; /back restarts the window there, without the
+    browser flag and without touching the active profile."""
+    def _run(self, home, current, call):
+        (home / f".claude-{current}" / "sessions").mkdir(parents=True, exist_ok=True)
+        session = {"pid": 300, "sessionId": "s1", "cwd": "/work"}
+        env = {"CLAUDE_SESSION_WRAPPED": "1", "CLAUDE_CONFIG_DIR": str(home / f".claude-{current}")}
+        with mock.patch.object(switch.Path, "home", return_value=home), \
+                mock.patch.dict(switch.os.environ, env, clear=True), \
+                mock.patch.object(switch, "find_session", return_value=session), \
+                mock.patch.object(switch, "ps", side_effect=lambda f, p: "claude" if f == "args" else "ttys001"), \
+                mock.patch.object(switch.os, "kill"), \
+                mock.patch.object(switch.subprocess, "Popen"):
+            call()
+        return json.loads((home / ".claude" / "switch-requests" / "ttys001").read_text())
+
+    def test_browser_writes_down_where_the_window_came_from(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            (home / ".claude-example2").mkdir()
+            self._run(home, "example", lambda: switch.request("example2", keep_active=True, chrome=True))
+            self.assertEqual((home / ".claude" / "browser-origin" / "s1").read_text(), "example\n")
+
+    def test_a_browser_restart_in_place_keeps_the_origin_it_has(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            (home / ".claude" / "browser-origin").mkdir(parents=True)
+            (home / ".claude" / "browser-origin" / "s1").write_text("example\n")
+            self._run(home, "example2", lambda: switch.request("example2", keep_active=True, chrome=True))
+            self.assertEqual((home / ".claude" / "browser-origin" / "s1").read_text(), "example\n")
+
+    def test_back_restarts_on_the_origin_without_the_browser_and_forgets_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            (home / ".claude-example").mkdir()
+            (home / ".claude" / "browser-origin").mkdir(parents=True)
+            (home / ".claude" / "browser-origin" / "s1").write_text("example\n")
+            req = self._run(home, "example2", switch.back)
+            self.assertEqual((req["target"], req["keep_active"], req["chrome"]), ("example", True, False))
+            # still on record until the restart has happened: a failed restart must leave the way back
+            self.assertTrue((home / ".claude" / "browser-origin" / "s1").exists())
+
+    def test_the_origin_is_forgotten_once_the_window_has_left_the_browser_profile(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            (home / ".claude" / "browser-origin").mkdir(parents=True)
+            (home / ".claude" / "browser-origin" / "s1").write_text("example\n")
+            switch.forget_origin(home, {"sid": "s1", "chrome": True})
+            self.assertTrue((home / ".claude" / "browser-origin" / "s1").exists())
+            switch.forget_origin(home, {"sid": "s1", "chrome": False})
+            self.assertFalse((home / ".claude" / "browser-origin" / "s1").exists())
+            switch.forget_origin(home, {"sid": "s1"})  # nothing on record: no error
+
+    def test_back_in_a_window_that_never_used_browser_is_an_error_that_names_switch(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaises(SystemExit) as e:
+                self._run(Path(d), "example2", switch.back)
+            self.assertIn("/switch", str(e.exception))
+
+    def test_the_back_command_calls_back(self):
+        with mock.patch.object(switch, "back") as back:
+            switch.main(["--back"])
+        back.assert_called_once_with()
 
 
 if __name__ == "__main__":

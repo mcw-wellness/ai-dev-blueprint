@@ -6,6 +6,8 @@
 `switch.py --browser`   (run by /browser) the same, onto the profile named in ~/.claude/browser-profile: the
                         account the Chrome extension is signed in to. The active profile is left alone, so
                         plain `claude` keeps opening what it opened before.
+`switch.py --back`      (run by /back) restarts the window on the profile it was on before /browser, without
+                        the browser, and also leaves the active profile alone.
 `switch.py resume <f>`  (run by tools/claude-router/claude-session once Claude has exited) copies the
                         now-complete transcript into the target profile, makes it the active profile
                         (not after a /browser) and resumes the conversation there. No launcher and no router: the window
@@ -67,14 +69,14 @@ def browser_profile(home: Path):
     return name
 
 
-def write_request(home: Path, tty, target, sid, cwd, now=None, keep_active=False, in_place=False):
+def write_request(home: Path, tty, target, sid, cwd, now=None, keep_active=False, in_place=False, chrome=False):
     """Ask the claude-session wrapper of terminal tab `tty` to resume `sid` on `target`."""
     if not tty or tty == "??":
         raise SystemExit("this Claude has no terminal tab, so nothing can restart it in place")
     f = home / ".claude" / "switch-requests" / tty
     f.parent.mkdir(parents=True, exist_ok=True)
     f.write_text(json.dumps({"target": target, "sid": sid, "cwd": cwd, "keep_active": keep_active,
-                             "in_place": in_place,
+                             "in_place": in_place, "chrome": chrome,
                              "at": time.time() if now is None else now}))
     return f
 
@@ -111,17 +113,45 @@ def resume_exec(home: Path, target, sid, env, chrome=False):
     return cmd, env
 
 
-def request(target, keep_active=False):
+def current_profile():
     config = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
-    current = config.name.removeprefix(".claude-") if config.name != ".claude" else "default"
+    return config, (config.name.removeprefix(".claude-") if config.name != ".claude" else "default")
+
+
+def this_session(config: Path):
+    return find_session(os.getppid(), lambda p: int(ps("ppid", p) or 0), lambda p: ps("comm", p),
+                        config / "sessions")
+
+
+def origin_file(home: Path, sid):
+    """Where /browser writes down the profile a window came from, for /back."""
+    return home / ".claude" / "browser-origin" / sid
+
+
+def back():
+    config, current = current_profile()
+    f = origin_file(Path.home(), this_session(config)["sessionId"])
+    if not f.is_file():
+        raise SystemExit("this window did not come here through /browser, so there is no way back on record: "
+                         "use /switch <profile>")
+    request(f.read_text().strip(), keep_active=True)  # the record goes once the restart has happened (resume)
+
+
+def forget_origin(home: Path, req):
+    """A window that has left the browser profile (a /back, or a /switch elsewhere) has no way back any more."""
+    if not req.get("chrome"):
+        origin_file(home, req["sid"]).unlink(missing_ok=True)
+
+
+def request(target, keep_active=False, chrome=False):
+    config, current = current_profile()
     in_place = target == current
-    if in_place and not keep_active:
+    if in_place and not chrome:
         raise SystemExit(f"this session is already on {target}")
     target_dir = Path.home() / (".claude" if target == "default" else f".claude-{target}")
     if not target_dir.is_dir():
         raise SystemExit(f"no profile {target_dir}")
-    s = find_session(os.getppid(), lambda p: int(ps("ppid", p) or 0), lambda p: ps("comm", p),
-                     config / "sessions")
+    s = this_session(config)
     # /browser on the browser profile: a window started without the browser (a profile where Claude in Chrome was
     # never switched on) is restarted in place with it (Almir 2026-12-24: the first /browser landed without it).
     if in_place and "--chrome" in (ps("args", s["pid"]) or "").split():
@@ -137,8 +167,12 @@ def request(target, keep_active=False):
                          "restart it. The conversation is already copied. Type /exit, then run:\n  "
                          f"cd {shlex.quote(s['cwd'])} && " + shlex.join(resume_command(target, s["sessionId"])))
     os.kill(s["pid"], 0)  # fails loud now if we may not signal Claude, instead of silently later
+    if chrome and not in_place:  # /browser from another profile: /back returns there. Before the request: no
+        f = origin_file(Path.home(), s["sessionId"])  # restart may be queued without its way back
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(f"{current}\n")
     write_request(Path.home(), ps("tty", s["pid"]), target, s["sessionId"], s["cwd"], keep_active=keep_active,
-                  in_place=in_place)
+                  in_place=in_place, chrome=chrome)
     subprocess.Popen(["/bin/sh", "-c", f"sleep {KILL_DELAY_S}; kill -TERM {s['pid']}"],
                      start_new_session=True, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -150,9 +184,10 @@ def resume(req_file):
     if not req.get("in_place"):
         prepare_resume(Path.home(), req["target"], req["sid"], move=True)  # Claude has ended: move the chat over
     activate(Path.home(), req)
+    forget_origin(Path.home(), req)
     os.chdir(req["cwd"])
-    # A /browser restart (keep_active) always starts with the browser, whatever the profile's own setting is.
-    cmd, env = resume_exec(Path.home(), req["target"], req["sid"], os.environ, chrome=bool(req.get("keep_active")))
+    # A /browser restart always starts with the browser, whatever the profile's own setting is.
+    cmd, env = resume_exec(Path.home(), req["target"], req["sid"], os.environ, chrome=bool(req.get("chrome")))
     os.execve(cmd[0], cmd, env)
 
 
@@ -160,7 +195,9 @@ def main(argv):
     if len(argv) == 2 and argv[0] == "resume":
         resume(argv[1])
     elif argv == ["--browser"]:
-        request(browser_profile(Path.home()), keep_active=True)
+        request(browser_profile(Path.home()), keep_active=True, chrome=True)
+    elif argv == ["--back"]:
+        back()
     elif len(argv) == 1:
         request(argv[0].removeprefix("claude-"))
     else:

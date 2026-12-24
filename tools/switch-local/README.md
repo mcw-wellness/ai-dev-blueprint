@@ -7,6 +7,7 @@ profile's usage limit is reached. `/switch` alone shows each profile's weekly us
 `/browser` is answered the same way: it runs `switch.py --browser`, which restarts the window on the profile named in
 `~/.claude/browser-profile` (the account the Chrome extension is signed in to) and leaves the active profile alone.
 (Almir 2026-12-24: "can we make a command for this? Switch to browser.")
+`/back` (`switch.py --back`) returns the window to the profile it was on before `/browser`.
 
 A Claude Code plugin whose hooks module answers the `switch` command itself (`command.run`), so the switch skill's
 prompt never reaches the model. Everything else (finding this Claude, the request for `claude-session`, resuming on the

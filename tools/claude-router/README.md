@@ -38,6 +38,9 @@ command on the machine, so it works when the profile's usage limit is reached (A
 whose account the Chrome extension is signed in to, because Claude's browser tools only work from a session on that
 account. Unlike `/switch` it does not change the active profile: plain `claude` keeps opening what it opened before.
 (Almir 2026-12-24.)
+`/back` (skills/back) returns: `/browser` notes the profile the window came from in
+`~/.claude/browser-origin/<session id>`, and `/back` restarts the window there, without the browser and again without
+changing the active profile. (Almir 2026-12-24.)
 
 A Claude not started through `claude-session` (an old launcher, or a window opened before the
 change) gets a clear error from `/switch` with the two commands to run by hand.

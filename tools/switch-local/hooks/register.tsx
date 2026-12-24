@@ -81,6 +81,13 @@ export const register: Register = (on) => {
     return { text: r.exitCode === 0 ? out : `browser switch failed (exit ${r.exitCode}):\n${out}` }
   })
 
+  // /back: from the browser profile to the profile the window came from.
+  on('command.run', { command: 'back' }, async ($) => {
+    const r = await $.process.run(run('switch/switch.py', '--back'), { timeoutMs: 60_000 })
+    const out = [r.stdout.trim(), r.stderr.trim()].filter(Boolean).join('\n')
+    return { text: r.exitCode === 0 ? out : `back failed (exit ${r.exitCode}):\n${out}` }
+  })
+
   on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
     const row = usageRow(await read($, hint), await read($, problem))
     if (!row) return next(e)
