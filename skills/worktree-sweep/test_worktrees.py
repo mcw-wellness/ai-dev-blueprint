@@ -424,8 +424,6 @@ class Remove(unittest.TestCase):
             self.assertEqual(branches(repo), ["main", "origin/main"])
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 def audit_branches(tmp, now=A_DAY_LATER, **kwargs):
@@ -579,3 +577,38 @@ class RemoveBranches(unittest.TestCase):
 
             self.assertEqual(len(failures), 1)
             self.assertIn("done", branches(repo))
+
+    def test_branch_that_shares_its_name_with_a_tag_is_still_judged(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_repo(tmp)
+            branch_from_main(repo, "release", "a.txt")
+            git(repo, "tag", "release", "main")
+
+            rows = audit_branches(tmp)
+
+            self.assertEqual([(r.name, r.verdict) for r in rows], [("release", "open")])
+
+    def test_nothing_is_deleted_when_origin_has_another_default_branch_than_recorded_here(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_repo(tmp)
+            branch_from_main(repo, "done", "a.txt")
+            git(repo, "push", "origin", "done:main")
+            git(repo, "push", "origin", "main:trunk")
+            git(Path(tmp).resolve() / "origin.git", "symbolic-ref", "HEAD", "refs/heads/trunk")
+
+            rows = audit_branches(tmp, fetch=True)
+
+            self.assertEqual([(r.verdict, bool(r.problem)) for r in rows], [("open", True)])
+
+    def test_fetch_does_not_prune_local_branches_of_a_repository_that_fetches_into_them(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = make_repo(tmp)
+            branch_from_main(repo, "only-here", "a.txt")
+            git(repo, "config", "remote.origin.fetch", "+refs/heads/*:refs/heads/*")
+
+            audit_branches(tmp, fetch=True)
+
+            self.assertIn("only-here", branches(repo))
+
+if __name__ == "__main__":
+    unittest.main()

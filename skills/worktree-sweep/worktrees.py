@@ -89,7 +89,7 @@ class BranchRow:
 def ticket(branch):
     """The Jira key in a branch name ("feat/vault-103-passkeys" -> "VAULT-103"), or "" when it has none."""
     # letters, a dash, at most five digits: "backup-20260806" and "fix-2026-05-26" are dates, not tickets
-    found = re.search(r"(?<![A-Za-z0-9])([A-Za-z]{2,}-\d{1,5})(?![\d-])", branch or "")
+    found = re.search(r"(?<![A-Za-z0-9])([A-Za-z]{2,}-\d{1,5})(?!\d|-\d)", branch or "")
     return found.group(1).upper() if found else ""
 
 
@@ -281,7 +281,14 @@ def fetch_origin(repo, fetch):
     """The error of a failed fetch, or "". Not swallowed: every row of the repository carries it and main() exits 1."""
     if fetch and "origin" in git(repo, "remote").split():
         try:
-            git(repo, "fetch", "--prune", "--quiet", "origin")
+            # review: the refspec is spelled out, so a repository configured to fetch into refs/heads/* (a mirror)
+            # cannot have its local branches pruned by the sweep
+            git(repo, "fetch", "--prune", "--quiet", "origin", "+refs/heads/*:refs/remotes/origin/*")
+            # review: an old origin/HEAD would make work look merged that is only in a former default branch
+            actual = git(repo, "ls-remote", "--symref", "origin", "HEAD").split("\n")[0]
+            known = default_branch(repo)
+            if actual.startswith("ref: refs/heads/") and known != "origin/" + actual.split()[1].removeprefix("refs/heads/"):
+                return f"origin's default branch is {actual.split()[1].removeprefix('refs/heads/')}, here it is recorded as {known}"
         except RuntimeError as e:
             return str(e)
     return ""
@@ -303,13 +310,15 @@ def audit_branches(root, now, fetch=True, merged_prs=gh_merged_prs):
     """Every local branch that is checked out nowhere, except the default branch."""
     rows = []
     for repo in find_repos(root):
-        default = default_branch(repo)
         in_use = checked_out(repo)
-        names = [n for n in git(repo, "branch", "--format=%(refname:short)").split()
-                 if n not in in_use and f"origin/{n}" != default]
-        if not names:
+        # review: for-each-ref with the full name cut, because "branch --format=%(refname:short)" prints
+        # "heads/release" when a tag is also called "release"
+        local = git(repo, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads/").split()
+        if not [n for n in local if n not in in_use]:
             continue
         problem = fetch_origin(repo, fetch)
+        default = default_branch(repo)  # after the fetch
+        names = [n for n in local if n not in in_use and f"origin/{n}" != default]
         repo_rows = []
         for name in names:
             ref = f"refs/heads/{name}"
@@ -344,9 +353,13 @@ def remove_branches(rows):
         if r.verdict != "delete":
             continue
         try:
-            if git(r.repo, "rev-parse", f"refs/heads/{r.name}") != r.head:
-                raise RuntimeError("got a new commit since it was checked")
-            git(r.repo, "branch", "-D", r.name)  # git refuses a branch that is checked out somewhere
+            if r.name in checked_out(r.repo):
+                raise RuntimeError("is checked out now")
+            # review: deleted only if it still points at the commit that was judged, in one step, so a commit made
+            # in between is never lost with its branch
+            git(r.repo, "update-ref", "-d", f"refs/heads/{r.name}", r.head)
+            # the branch's upstream settings; exit code 1 just means it had none
+            run("git", "-C", r.repo, "config", "--remove-section", f"branch.{r.name}")
         except RuntimeError as e:
             failures.append(f"{r.repo} {r.name}: {e}")  # reported by main(), which then exits 1
     return failures
