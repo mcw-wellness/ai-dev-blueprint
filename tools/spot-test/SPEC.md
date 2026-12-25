@@ -85,8 +85,9 @@ half is deleted with the run.
 ### The rights
 
 `aws` on the box needs, in EC2 only: start, describe and terminate machines, read spot prices, make and delete
-images. Which identity carries them is not part of this tool. The first try ran on a one-day administrator sign-in;
-standing rights for the box are Almir's decision.
+images. Which identity carries them is not part of this tool. On the cloud agent box they are on the machine's own role
+since 2026-12-25 (Almir: „go: give the box the rights"), so `aws` needs no profile there; ending a machine is
+allowed only for machines with the tag `spot-test`.
 
 ## Boundaries & edge cases
 

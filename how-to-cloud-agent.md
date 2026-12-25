@@ -94,13 +94,27 @@ removed, branch deleted („Done ends with closing", same playbook).
 
 - **Nothing is special in the cloud.** The agent follows the same playbooks as on the Mac: spec, tests first,
   end-to-end test in Playwright, tour, recorded video.
-- **Where the tests run.** A product's test suite never runs on the box, neither whole nor in slices: it goes to the
-  work Mac, as [setup.md](setup.md) says; from the box that is `ssh work-mac`. Every other heavy run goes there too.
-  On the box: the few tests of the code being written, and Playwright with video recording (Chromium works for
-  Almir's user).
+- **Where the tests run.** A product's test suite never runs on the box, neither whole nor in slices. On the box:
+  the few tests of the code being written, and Playwright with video recording (Chromium works for Almir's user).
+  A suite runs on the work Mac when the Mac answers and is under 40% busy, otherwise on a spot machine that lives
+  only for that run ([tools/spot-test](tools/spot-test/README.md)):
 
-  Why (Almir 2026-12-25, with five agents on the box and 24 test processes on its four processors, while the work
-  Mac's 18 sat idle): „they should not be running tests there that is the problem".
+  | Suite | Work Mac answers and is under 40% busy | Otherwise: spot machine, newest ARM generation |
+  |---|---|---|
+  | Unit tests | there | 16 processors (`c8g.4xlarge`) |
+  | Browser tests | there; a run that fails there with tests that pass alone is repeated on a spot machine, not on the Mac | 4 processors with 16 GB (`m8g.xlarge`) |
+
+  The check, from the box: `ssh -o ConnectTimeout=8 work-mac 'sysctl -n vm.loadavg hw.ncpu'`; under 40% means the
+  one-minute load is below 0.4 times the processors. Every other heavy run goes to the work Mac
+  ([setup.md](setup.md)). A product that has no prepared spot image yet runs its suites on the work Mac.
+
+  Why (Almir 2026-12-25, with five agents on the box and 24 test processes on its four processors): „they should
+  not be running tests there that is the problem". The same day, after the work Mac stood at load 81 and dropped off
+  the network three times: „the agents can check if they can you the work mac on tailscale and if it below 40% they
+  should use that oterrwise tests should be run on a machine with a new shape"; „I am alo ok ot have different rules
+  for unit tests and browser tsts". The shapes were measured that day
+  ([findings](tools/spot-test/experiments/2026-12-25_machine-size-and-type/findings.md)): the unit suite fills every
+  processor, the browser suite uses about three whatever the machine has and needs the memory.
 
 Who decided: Almir, 2026-12-24: „we assign them based on Jira task ID … in the cloud, in general, as a rule of thumb,
 we should have one agent per ticket. Once this ticket is finished, we wind it down, delete".
