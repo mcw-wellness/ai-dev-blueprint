@@ -104,6 +104,10 @@ def samples(option, column):
     return rows, now
 
 
+# A ticket's builder (TASK.md, or TASK-<how it finishes>.md) and its checker (CHECK.md), not the project manager.
+AGENTS = r"claude -p .*/(TASK[^ /]*|CHECK)\.md"
+
+
 def main():
     show = lambda value: "no data (does sysstat record every minute?)" if value is None else f"{value:.0f}%"
     with open("/proc/meminfo") as f:
@@ -118,7 +122,7 @@ def main():
     print("Memory  5 min:", show(average(used, 5, now)), "| 15 min:", show(average(used, 15, now)),
           f"| now: {100 * (1 - memory['MemAvailable'] / total):.0f}%")
     print("Load    1/5/15 min:", *os.getloadavg())
-    pids = subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", "claude -p .*TASK.md"], capture_output=True, text=True).stdout.split()
+    pids = subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", AGENTS], capture_output=True, text=True).stdout.split()
     print("Agents:", len(pids))
     for pid in pids:
         try:
@@ -130,7 +134,9 @@ def main():
         main_chats = glob.glob(chats + "/*.jsonl")
         t, usd, unpriced = tokens(glob.glob(chats + "/**/*.jsonl", recursive=True))
         said, acted = last_words(max(main_chats, key=os.path.getmtime)) if main_chats else (("-", "-"), "-")
-        print(f"\n{os.path.basename(folder)} | running {ran} | tokens: written {t['output_tokens']:,}, "
+        with open(f"/proc/{pid}/cmdline") as f:
+            role = " checker" if "/CHECK.md" in f.read() else ""
+        print(f"\n{os.path.basename(folder)}{role} | running {ran} | tokens: written {t['output_tokens']:,}, "
               f"read new {t['input_tokens'] + t['cache_creation_input_tokens']:,}, read from cache {t['cache_read_input_tokens']:,} | API price {usd:.2f} USD"
               + (f" WITHOUT {', '.join(map(str, unpriced))} (no price in PRICES)" if unpriced else ""))
         print(f"  last action {acted} | {said[0]}: {said[1]}")
