@@ -46,6 +46,22 @@ python3 $S bake pms -- 'set -e; <install the runtime, the database, the dependen
 The setup command runs in the copied work folder. What it leaves there (`node_modules`) is in every later run from
 that image. A new bake of the same name replaces the old image.
 
+### Intel/AMD, and tests that need a virtual machine
+
+The machine type decides the processor: a type with a `g` after its generation is ARM (`c8g`), the others are Intel or
+AMD (`c8i`, `m8a`), and without `--image` the plain Ubuntu of that kind is used. A prepared image runs only on the kind
+it was baked on, so name the same kind of `--type` for both.
+
+`--nested-virtualization` (for `run` and `bake`, Intel types `c8i` and `m8i`) lets the machine run virtual machines
+itself, such as Google's Android emulator:
+
+```bash
+python3 $S bake android-emulator --from android --type m8i.2xlarge --nested-virtualization -- 'bash image-emulator.sh'
+python3 $S run --image android-emulator --type m8i.xlarge --nested-virtualization -- 'sudo chmod 666 /dev/kvm && ./emulator-tests.sh'
+```
+
+It needs an `aws` command that knows the switch: 2.44.8 does, 2.33.15 does not.
+
 ## What it costs
 
 `cost` adds up machine time at the spot price of the moment the machine started (billed per second, one minute at
