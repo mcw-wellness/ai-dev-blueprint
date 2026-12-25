@@ -29,14 +29,17 @@ what they would cost on the API, and the last thing it said. The ticket's title 
 
 3. The agents:
 
-   | Ticket | State | Running for | Doing now | Tokens written | Tokens read | Cost (API price) |
-   |---|---|---|---|---|---|---|
-   | ABC-12 (title in words) | In Progress | 1 h 10 min | waiting for its browser tests | 193,000 | 1.4 M new, 23.7 M from cache | ~20 USD |
+   | Ticket | State | Running for | CPU now / 15 min | Doing now | Tokens written | Tokens read | Cost (API price) |
+   |---|---|---|---|---|---|---|---|
+   | ABC-12 (title in words) | In Progress | 1 h 10 min | 35% / 20% | waiting for its browser tests | 193,000 | 1.4 M new, 23.7 M from cache | ~20 USD |
 
    Below it the sum of the costs.
 
 Load is said in plain words or left out: „load 11 on 4 cores" told Almir nothing (2026-12-25).
 
+- **CPU** is what the agent and everything it started use, in percent of the whole box: the system counts it per
+  agent, because the runner starts each one in its own named group. An agent started before that says „not counted".
+  Tests in Docker containers and on rented machines are not in it.
 - **Running for** is the current run; an agent that was stopped and resumed starts again at zero.
 - **Tokens** are the ticket's total on this box, over all its runs and helper agents. „From cache" is text the agent
   had read before; it is the largest number and the cheapest.

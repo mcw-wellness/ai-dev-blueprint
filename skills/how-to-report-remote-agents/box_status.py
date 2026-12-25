@@ -1,7 +1,7 @@
 """Status of a cloud agent box: load, memory, and each headless ticket agent with its tokens. Runs on the box:
     ssh <box> python3 -I - < box_status.py
 CPU and memory come from sysstat, which has to record every minute (SKILL.md, "Set up once")."""
-import collections, datetime, glob, json, os, re, subprocess
+import collections, datetime, glob, json, os, re, subprocess, time
 
 USAGE = ("output_tokens", "input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
 
@@ -104,6 +104,56 @@ def samples(option, column):
     return rows, now
 
 
+def scope_of(pid):
+    """(name, folder of the system's counters) of the group an agent was started in, when its name says it is one
+    of ours (`pm-<ticket>-…`): the system counts the CPU of the agent and of everything it started there."""
+    try:
+        with open(f"/proc/{pid}/cgroup") as f:
+            path = f.read().strip().split("::", 1)[1]
+    except (FileNotFoundError, IndexError):
+        return None, None
+    name = os.path.basename(path)
+    return (name[:-len(".scope")], "/sys/fs/cgroup" + path) if name.startswith("pm-") and name.endswith(".scope") else (None, None)
+
+
+def cpu_seconds(folder):
+    try:
+        with open(folder + "/cpu.stat") as f:
+            return next(int(line.split()[1]) for line in f if line.startswith("usage_usec")) / 1e6
+    except (FileNotFoundError, StopIteration):
+        return None
+
+
+def earlier(name, minutes=15):
+    """(seconds ago, CPU seconds then) from the runner's samples (~/.pm/cpu.jsonl, one every 5 minutes), the one
+    closest to `minutes` ago; None without one. An agent younger than that counts from zero."""
+    try:
+        with open(os.path.expanduser("~/.pm/cpu.jsonl")) as f:
+            rows = [json.loads(line) for line in f if line.strip()]
+    except FileNotFoundError:
+        return None
+    now, best = datetime.datetime.now(), None
+    for row in rows:
+        ago = (now - datetime.datetime.fromisoformat(row["t"])).total_seconds()
+        if minutes * 60 - 150 <= ago <= minutes * 60 + 450 and (best is None or abs(ago - minutes * 60) < abs(best[0] - minutes * 60)):
+            best = (ago, row["units"].get(name, 0) / 1e6)
+    return best
+
+
+def cpu_line(pid, first, cores):
+    """What the agent and everything it started use of the whole machine: now (since `first` was read), and over
+    the last 15 minutes."""
+    name, folder = scope_of(pid)
+    if name is None:
+        return "CPU: not counted (started before agents were tagged)"
+    then, now = first.get(pid), cpu_seconds(folder)
+    if then is None or now is None:
+        return "CPU: no number (it started or ended this moment)"
+    line = f"CPU now {100 * (now - then[1]) / (time.time() - then[0]) / cores:.0f}% of the box"
+    before = earlier(name)
+    return line + (f", last 15 min {100 * (now - before[1]) / before[0] / cores:.0f}%" if before else "")
+
+
 # A ticket's builder (TASK.md, or TASK-<how it finishes>.md) and its checker (CHECK.md), not the project manager.
 AGENTS = r"claude -p .*/(TASK[^ /]*|CHECK)\.md"
 
@@ -124,6 +174,10 @@ def main():
     print("Load    1/5/15 min:", *os.getloadavg())
     pids = subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", AGENTS], capture_output=True, text=True).stdout.split()
     print("Agents:", len(pids))
+    first = {pid: (time.time(), cpu_seconds(scope_of(pid)[1])) for pid in pids if scope_of(pid)[1]}
+    first = {pid: v for pid, v in first.items() if v[1] is not None}
+    if first:
+        time.sleep(2)  # "now" is measured from here to each agent's line: at least two seconds
     for pid in pids:
         try:
             folder = os.readlink(f"/proc/{pid}/cwd")
@@ -139,6 +193,7 @@ def main():
         print(f"\n{os.path.basename(folder)}{role} | running {ran} | tokens: written {t['output_tokens']:,}, "
               f"read new {t['input_tokens'] + t['cache_creation_input_tokens']:,}, read from cache {t['cache_read_input_tokens']:,} | API price {usd:.2f} USD"
               + (f" WITHOUT {', '.join(map(str, unpriced))} (no price in PRICES)" if unpriced else ""))
+        print(f"  {cpu_line(pid, first, os.cpu_count())}")
         print(f"  last action {acted} | {said[0]}: {said[1]}")
 
 
