@@ -119,6 +119,43 @@ removed, branch deleted („Done ends with closing", same playbook).
 Who decided: Almir, 2026-12-24: „we assign them based on Jira task ID … in the cloud, in general, as a rule of thumb,
 we should have one agent per ticket. Once this ticket is finished, we wind it down, delete".
 
+## A second person on the box
+
+Someone outside Almir's tailnet reaches the box, and only the box, in three parts:
+
+1. **Share the machine.** Tailscale admin console → Machines → the box → Share…, to the person's own Tailscale
+   account. They accept the invitation and then see this one machine, nothing else on the tailnet.
+2. **A rule for the guest.** Sharing alone is not enough: the access policy has to let that account in. One more
+   entry in `grants` (admin console → Access controls → JSON editor), ssh only:
+
+   ```json
+   { "src": ["<the person's Tailscale address>"], "dst": ["<the box's tag>"], "ip": ["tcp:22"] }
+   ```
+
+   Without it the person sees the box and `tailscale ping` answers, but `ssh` hangs with „Connection timed out".
+3. **Their public ssh key** as one more line in `~/.ssh/authorized_keys` of Almir's user on the box. The agents'
+   chats belong to that user, so the person logs in as that user and holds what it holds (the Claude accounts, the
+   GitHub sign-in, the key to the work Mac).
+
+They connect with `ssh <Almir's user>@<tailscale address of the box>`. Take it away again: delete the key line, delete
+the rule, and end the share (Machines → the box → Sharing). Who has access: the private file.
+
+## Live agent sessions: herdr
+
+[herdr](https://herdr.dev) keeps agents as live sessions several people can type into while they work; an agent
+started headless (`claude -p`) cannot be talked to mid-run. It is installed for Almir's user on the box
+(`~/.local/bin/herdr`, its own install, separate from the admin user's).
+
+- **The server** runs as a service of Almir's user and starts with the box: `herdr.service`, a systemd user unit
+  next to `cswap-auto.service` (`systemctl --user status herdr`, `journalctl --user -u herdr`).
+- **Claude Code integration** is installed (`herdr integration install claude`), so herdr reads an agent's state
+  (working, blocked, done) from Claude itself.
+- **Connect from a laptop:** `herdr --remote <box>` (a second person: `herdr --remote <Almir's user>@<tailscale
+  address of the box>`). It goes over ssh, so nothing but the ssh port is needed. Commands without the window:
+  `herdr --machine <box> agent list`, `herdr --machine <box> agent prompt <name> "<text>"`.
+- **With claude-swap:** herdr does not touch accounts; a switch takes effect on a session's next message, as above.
+- The rest is in herdr's own documentation.
+
 ## Take the box off again
 
 Tailscale admin console → Machines → the box → Remove. On the box: `sudo userdel -r <Almir's user>`.
