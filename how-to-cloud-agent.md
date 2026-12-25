@@ -94,8 +94,13 @@ removed, branch deleted („Done ends with closing", same playbook).
 
 - **Nothing is special in the cloud.** The agent follows the same playbooks as on the Mac: spec, tests first,
   end-to-end test in Playwright, tour, recorded video.
-- **Where the tests run.** Playwright and small tests run on the box; Chromium with video recording works for Almir's
-  user. Heavy runs go to the work Mac, as [setup.md](setup.md) says; from the box that is `ssh work-mac`.
+- **Where the tests run.** A product's test suite never runs on the box, neither whole nor in slices: it goes to the
+  work Mac, as [setup.md](setup.md) says; from the box that is `ssh work-mac`. Every other heavy run goes there too.
+  On the box: the few tests of the code being written, and Playwright with video recording (Chromium works for
+  Almir's user).
+
+  Why (Almir 2026-12-25, with five agents on the box and 24 test processes on its four processors, while the work
+  Mac's 18 sat idle): „they should not be running tests there that is the problem".
 
 Who decided: Almir, 2026-12-24: „we assign them based on Jira task ID … in the cloud, in general, as a rule of thumb,
 we should have one agent per ticket. Once this ticket is finished, we wind it down, delete".
