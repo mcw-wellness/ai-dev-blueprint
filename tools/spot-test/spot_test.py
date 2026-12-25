@@ -24,8 +24,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-DAILY_LIMIT_USD = 3.0  # Almir 2026-12-25: above this a day, we look for another place. Reported, never enforced.
-TYPES = ["c7g.4xlarge", "c6g.4xlarge", "m7g.4xlarge"]  # 16 processors, ARM
+TYPES = ["c8g.4xlarge", "c7g.4xlarge", "c6g.4xlarge", "m7g.4xlarge"]  # 16 processors, ARM; the first is the cheapest per run
 NEXT_TYPE = {"InsufficientInstanceCapacity", "SpotMaxPriceTooLow", "Unsupported"}
 PLAIN_IMAGE = ("099720109477", "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-arm64-server-*")  # Canonical, Ubuntu 24.04
 USER = "runner"
@@ -97,8 +96,18 @@ def log_event(env, event):
         f.write(json.dumps(event) + "\n")
 
 
-def cost(env):
-    """{day: {"runs", "minutes", "usd"}}. A start without an end counts up to its time limit."""
+def day_of(start):
+    return datetime.date.fromtimestamp(start["t"]).isoformat()
+
+
+def ticket_of(start):
+    """The ticket whose work folder the run came from (…/SHOP-12/apps/web): the last folder named like a ticket."""
+    keys = [part for part in Path(start.get("dir", "")).parts if re.fullmatch(r"[A-Z][A-Z0-9]*-\d+", part)]
+    return keys[-1] if keys else "no ticket"
+
+
+def cost(env, by=day_of):
+    """{day or ticket: {"runs", "minutes", "usd"}}. A start without an end counts up to its time limit."""
     path = env.home / "runs.jsonl"
     events = []
     for number, line in enumerate(path.read_text().splitlines() if path.exists() else [], 1):
@@ -107,26 +116,28 @@ def cost(env):
         except ValueError:
             raise Failure(f"{path} line {number} is not a complete record: {line[:60]!r}")
     ends = {e["id"]: e for e in events if e["event"] == "end"}
-    days = {}
+    sums = {}
     for s in (e for e in events if e["event"] == "start"):
         if s["id"] in ends:
             seconds = ends[s["id"]]["seconds"]
         else:
             seconds = min(env.now() - s["t"], s["max_min"] * 60)
         seconds = max(60, seconds)  # billed per second, one minute at least
-        day = days.setdefault(datetime.date.fromtimestamp(s["t"]).isoformat(), {"runs": 0, "minutes": 0.0, "usd": 0.0})
-        day["runs"] += 1
-        day["minutes"] += seconds / 60
-        day["usd"] += s["price"] * seconds / 3600
-    return days
+        total = sums.setdefault(by(s), {"runs": 0, "minutes": 0.0, "usd": 0.0})
+        total["runs"] += 1
+        total["minutes"] += seconds / 60
+        total["usd"] += s["price"] * seconds / 3600
+    return sums
 
 
 def cost_report(env):
-    lines = ["day         runs  minutes    USD"]
-    for day, d in sorted(cost(env).items()):
-        mark = f"   over {DAILY_LIMIT_USD:g} USD" if round(d["usd"], 2) > DAILY_LIMIT_USD else ""
-        lines.append(f"{day}  {d['runs']:4d}  {d['minutes']:7.1f}  {d['usd']:5.2f}{mark}")
-    return "\n".join(lines)
+    tables = []
+    for title, by in (("day", day_of), ("ticket", ticket_of)):
+        lines = [f"{title:<10}  runs  minutes    USD"]
+        for name, d in sorted(cost(env, by).items()):
+            lines.append(f"{name:<10}  {d['runs']:4d}  {d['minutes']:7.1f}  {d['usd']:5.2f}")
+        tables.append("\n".join(lines))
+    return "\n\n".join(tables)
 
 
 def today_usd(env):
@@ -256,8 +267,7 @@ class Machine:
                         "phases": self.phases})
         self._tmp.cleanup()
         usd = self.price * max(60, seconds) / 3600
-        env.say(f"{self.type} lived {seconds / 60:.1f} min, {usd:.3f} USD; today {today_usd(env):.2f} of "
-                f"{DAILY_LIMIT_USD:g} USD")
+        env.say(f"{self.type} lived {seconds / 60:.1f} min, {usd:.3f} USD; today {today_usd(env):.2f} USD")
 
     def ssh_options(self):
         return ["-i", str(self.tmp / "key"), "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new",

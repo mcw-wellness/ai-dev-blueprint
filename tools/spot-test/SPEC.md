@@ -1,7 +1,7 @@
 # Feature: spot-test, a test suite on a machine that lives only for that run
 
 ## Status
-implemented (tried live in the sandbox cloud account on 2026-12-25; the box has no standing rights yet)
+implemented (tried live in the sandbox cloud account on 2026-12-25)
 
 ## Why this exists
 
@@ -59,13 +59,14 @@ is `runner`, created at start on whatever image it is, with `sudo`.
 ### Measuring the consumption
 
 Every start and every end is one line in `~/.spot-test/runs.jsonl` on the box (start: machine, type, spot price of
-that moment; end: seconds). `spot-test cost` adds them up per day and marks a day above 3 USD. A start without an end
+that moment; end: seconds). `spot-test cost` adds them up per day and per ticket (the
+ticket key is in the work folder's path; a run from a folder without one counts as „no ticket"). A start without an end
 (a runner that died) counts up to its `--max-min`.
 
 The figure is machine time at the spot price, billed per second with one minute as the minimum. Disk for the minutes
 of a run and the storage of the images are cents a month and are not in the figure.
 
-Nothing is refused when the day passes 3 USD: the number is there to decide whether this place is right, as Almir said.
+There is no daily limit. The number per ticket is there so that every ticket's end comment can name what its runs cost.
 
 ### Parts
 
@@ -75,8 +76,8 @@ Nothing is refused when the day passes 3 USD: the number is there to decide whet
 | `test_spot_test.py` | the behaviours below, against a fake cloud |
 | `README.md` | how to use it, what it cost in the first try, and what an administrator of the cloud account sets up once |
 
-Defaults: `c7g.4xlarge` (16 processors, 32 GB, ARM like the box and the Macs), then `c6g.4xlarge`, `m7g.4xlarge` when
-the first has no spot capacity; 40 GB disk; region and subnet read from the box's own instance metadata
+Defaults: `c8g.4xlarge` (16 processors, 32 GB, ARM like the box and the Macs), then `c7g.4xlarge`, `c6g.4xlarge`,
+`m7g.4xlarge` when the one before has no spot capacity; a suite that needs another shape names it with `--type`; 40 GB disk; region and subnet read from the box's own instance metadata
 (`SPOT_TEST_SUBNET`, `AWS_DEFAULT_REGION` override them).
 
 Access to the machine: a new ssh key per run, its public half handed over in the machine's start script; the private
@@ -113,10 +114,11 @@ allowed only for machines with the tag `spot-test`.
 - [x] run ends with the command's exit code, and the machine is terminated
 - [x] the machine is terminated when the command fails, when the copy fails, when ssh never answers
 - [x] the start script carries the run's public key and the shutdown after `--max-min`
+- [x] without `--type` the machine is a `c8g.4xlarge`, and a `c7g.4xlarge` when there is no capacity for it
 - [x] no capacity for the first type: the second is used; no capacity at all: exit 70, nothing left running
 - [x] a dropped connection with the machine gone is reported as „taken back" with exit 75
 - [x] `--fetch` copies back also after a failed command
-- [x] start and end are in the cost log; `cost` sums per day, counts an open start up to its cap, marks a day over 3 USD
+- [x] start and end are in the cost log; `cost` sums per day, and per ticket, counts an open start up to its cap
 - [x] `--image` uses the newest image of that name; an unknown name fails before anything is started
 - [x] `bake` makes the image, deletes the older one of that name with its disk copy, terminates the machine; a
       failed setup command makes no image
@@ -136,6 +138,8 @@ allowed only for machines with the tag `spot-test`.
 | 2026-12-25 | Ubuntu 24.04 as the plain image, own user `runner` | Playwright installs its browser libraries only on Debian and Ubuntu; a user made at start works on any image | Claude (plan review) |
 | 2026-12-25 | The image is made without a reboot | a reboot would drop the shutdown timer, and a runner killed while the image is made would leave the machine running | Claude (plan review) |
 | 2026-12-25 | No lock on the cost log, plain numbers | one short appended line per event; cents, not accounting | Claude |
+| 2026-12-25 | `c8g.4xlarge` first in the list; browser suites ask for `m8g.xlarge` with `--type` | cheapest per run for each kind of suite in 63 measured runs ([findings](experiments/2026-12-25_machine-size-and-type/findings.md)) | Almir („change the tool to the new shapes") |
+| 2026-12-25 | No daily limit any more (3 USD was the line of the first try); costs are reported per ticket as well | „no daily limit", „use spot no limit", „but you should know how to report the costs" | Almir |
 | 2026-12-25 | Shutdown timer on the machine | „deleted after it" must hold when the runner is killed; without it a forgotten machine bills until someone notices | Claude |
 
 ## Lessons learned
