@@ -434,6 +434,14 @@ class Cost(Case):
         self.assertEqual({k: (v["runs"], v["usd"]) for k, v in tickets.items()},
                          {"SHOP-12": (2, 1.5), "SHOP-7": (1, 1.0), "no ticket": (1, 1.0)})
 
+    def test_a_run_in_a_tickets_work_folder_counts_for_that_ticket(self):
+        folder = Path(self.tmp.name) / "SHOP-12" / "web"
+        folder.mkdir(parents=True)
+
+        st.run(self.env, folder, "npm test")
+
+        self.assertEqual(list(st.cost(self.env, by=st.ticket_of)), ["SHOP-12"])
+
     def test_the_report_shows_the_days_and_the_tickets(self):
         self.ran("i-1", "/home/x/shop.worktrees/SHOP-12", 4 * 3600)
 
