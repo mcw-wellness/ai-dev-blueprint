@@ -96,6 +96,7 @@ class FakeCloud:
             ids = self._opt(argv, "--image-ids")
             if ids:
                 return j({"Images": [i for i in self.images if i["ImageId"] == ids]})
+            self.plain_pattern = next(f for f in argv if f.startswith("Name=name,Values="))
             return j({"Images": [{"ImageId": "ami-plain", "RootDeviceName": "/dev/sda1", "CreationDate": "2026"}]})
         if op == "run-instances":
             kind = self._opt(argv, "--instance-type")
@@ -239,6 +240,32 @@ class Run(Case):
         st.run(self.env, self.work, "npm test")
 
         self.assertEqual(self.log()[0]["type"], "c7g.4xlarge")
+
+    def test_the_plain_image_fits_the_processor_of_the_machine_type(self):
+        for kind, arch in (("c8g.xlarge", "arm64"), ("c7gd.xlarge", "arm64"), ("m8i.xlarge", "amd64"),
+                           ("c7a.2xlarge", "amd64"), ("g5.xlarge", "amd64")):
+            st.run(self.env, self.work, "npm test", types=[kind])
+            self.assertIn(f"-{arch}-server-", self.cloud.plain_pattern, kind)
+
+    def test_types_of_both_processor_kinds_in_one_list_are_refused_before_anything_is_started(self):
+        with self.assertRaises(st.Failure):
+            st.run(self.env, self.work, "npm test", types=["c8g.xlarge", "c8i.xlarge"])
+
+        self.assertEqual(self.cloud.instances, {})
+
+    def test_nested_virtualisation_is_switched_on_only_when_asked_for(self):
+        st.run(self.env, self.work, "npm test", types=["m8i.xlarge"])
+        self.assertNotIn("--cpu-options", self.cloud.launch)
+
+        code = st.main(["run", "--nested-virtualization", "--type", "m8i.xlarge", "--dir", str(self.work), "--", "x"], self.env)
+
+        self.assertEqual(code, 0)
+        self.assertEqual(self.cloud._opt(self.cloud.launch, "--cpu-options"), "NestedVirtualization=enabled")
+
+    def test_bake_can_switch_nested_virtualisation_on_too(self):
+        st.main(["bake", "emu", "--nested-virtualization", "--type", "m8i.xlarge", "--dir", str(self.work), "--", "x"], self.env)
+
+        self.assertEqual(self.cloud._opt(self.cloud.launch, "--cpu-options"), "NestedVirtualization=enabled")
 
     def test_no_capacity_in_any_type_ends_with_70_and_nothing_running(self):
         self.cloud.no_capacity = {"big-1": "InsufficientInstanceCapacity", "big-2": "SpotMaxPriceTooLow"}

@@ -26,7 +26,7 @@ from pathlib import Path
 
 TYPES = ["c8g.4xlarge", "c7g.4xlarge", "c6g.4xlarge", "m7g.4xlarge"]  # 16 processors, ARM; the first is the cheapest per run
 NEXT_TYPE = {"InsufficientInstanceCapacity", "SpotMaxPriceTooLow", "Unsupported"}
-PLAIN_IMAGE = ("099720109477", "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-arm64-server-*")  # Canonical, Ubuntu 24.04
+PLAIN_IMAGE = ("099720109477", "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-{arch}-server-*")  # Canonical, Ubuntu 24.04
 USER = "runner"
 DISK_GB = 40
 SSH_WAIT_S = 300
@@ -146,7 +146,16 @@ def today_usd(env):
 
 # ---------------------------------------------------------------- the machine
 
-def find_image(env, name):
+def arch_of(types):
+    """arm64 or amd64 (Ubuntu's names). Amazon's ARM types have a g after the generation: c8g, m7gd, not m8i or g5."""
+    found = {"arm64" if re.match(r"[a-z]+\d+g", kind) else "amd64" for kind in types}
+    if len(found) > 1:
+        raise Failure(f"{', '.join(types)}: ARM and Intel/AMD types in one list, one image fits only one of them")
+    return found.pop()
+
+
+def find_image(env, name, types):
+    arch = arch_of(types)
     if name:
         images = aws(env, "describe-images", "--owners", "self", "--filters",
                      f"Name=tag:spot-test-image,Values={name}", "Name=state,Values=available")["Images"]
@@ -155,7 +164,7 @@ def find_image(env, name):
     else:
         owner, pattern = PLAIN_IMAGE
         images = aws(env, "describe-images", "--owners", owner, "--filters",
-                     f"Name=name,Values={pattern}", "Name=state,Values=available")["Images"]
+                     f"Name=name,Values={pattern.format(arch=arch)}", "Name=state,Values=available")["Images"]
     return max(images, key=lambda i: i["CreationDate"])
 
 
@@ -174,10 +183,11 @@ chmod 600 /home/{USER}/.ssh/authorized_keys
 class Machine:
     """One spot machine. Use as a context manager: leaving it terminates the machine and writes the end line."""
 
-    def __init__(self, env, what, image_name, types, max_min, folder):
+    def __init__(self, env, what, image_name, types, max_min, folder, nested=False):
         self.env, self.what, self.max_min, self.folder = env, what, max_min, Path(folder)
         self.types = types or TYPES
-        self.image = find_image(env, image_name)
+        self.nested = nested
+        self.image = find_image(env, image_name, self.types)
         self.id = None
         self.exit = None
         self.gone = False
@@ -237,6 +247,7 @@ class Machine:
                     f"DeviceName={self.image['RootDeviceName']},Ebs={{VolumeSize={DISK_GB},VolumeType=gp3,DeleteOnTermination=true}}",
                     "--user-data", f"file://{script}",
                     "--tag-specifications", f"ResourceType=instance,{tags}", f"ResourceType=volume,{tags}",
+                    *(["--cpu-options", "NestedVirtualization=enabled"] if self.nested else []),
                 )["Instances"][0]
                 break
             except AwsError as e:
@@ -392,8 +403,8 @@ def or_no_capacity(command):
 
 
 @or_no_capacity
-def run(env, folder, command, image=None, types=None, max_min=60, fetch=()):
-    with Machine(env, "run", image, types, max_min, folder) as machine:
+def run(env, folder, command, image=None, types=None, max_min=60, fetch=(), nested=False):
+    with Machine(env, "run", image, types, max_min, folder, nested) as machine:
         machine.copy()
         code = machine.command(command)
         if fetch and not machine.gone:
@@ -403,8 +414,8 @@ def run(env, folder, command, image=None, types=None, max_min=60, fetch=()):
 
 
 @or_no_capacity
-def bake(env, folder, name, command, base=None, types=None, max_min=90):
-    with Machine(env, "bake", base, types, max_min, folder) as machine:
+def bake(env, folder, name, command, base=None, types=None, max_min=90, nested=False):
+    with Machine(env, "bake", base, types, max_min, folder, nested) as machine:
         machine.copy()
         code = machine.command(command)
         if code != 0:
@@ -489,6 +500,8 @@ def main(argv=None, env=None):
             p.add_argument("--fetch", action="append", default=[], help="path in the work folder to copy back")
         p.add_argument("--dir", default=".", help="the work folder (default: here)")
         p.add_argument("--type", help="instance types, tried in this order: " + ",".join(TYPES))
+        p.add_argument("--nested-virtualization", action="store_true",
+                       help="the machine can run virtual machines itself, e.g. the Android emulator (Intel types: c8i, m8i)")
         p.add_argument("--max-min", type=minutes, default=60 if name == "run" else 90,
                        help="the machine shuts itself down after this many minutes")
     sub.add_parser("list")
@@ -511,8 +524,10 @@ def main(argv=None, env=None):
     types = args.type.split(",") if args.type else None
     try:
         if args.what == "run":
-            return run(env, args.dir, command, args.image, types, args.max_min, args.fetch)
-        return bake(env, args.dir, args.name, command, args.base, types, args.max_min)
+            return run(env, args.dir, command, args.image, types, args.max_min, args.fetch,
+                       args.nested_virtualization)
+        return bake(env, args.dir, args.name, command, args.base, types, args.max_min,
+                    args.nested_virtualization)
     except Failure as e:
         env.say(str(e))
         return EXIT_FAILURE

@@ -49,6 +49,9 @@ brought and the work folder no longer has, so a test file deleted since the bake
 `run` without `--image` starts from the plain Ubuntu image. On the machine the work folder is `~/work` and the user
 is `runner`, created at start on whatever image it is, with `sudo`.
 
+The plain image is the ARM or the Intel/AMD one, by the machine type. Android's test tools (Robolectric, Google's Linux
+emulator) exist for Intel/AMD only, and the emulator needs `--nested-virtualization` (`c8i`, `m8i`).
+
 ### The machine is deleted even when the runner dies
 
 - The runner terminates the machine at the end of every run (`finally`).
@@ -120,6 +123,9 @@ allowed only for machines with the tag `spot-test`.
 - [x] `--fetch` copies back also after a failed command
 - [x] start and end are in the cost log; `cost` sums per day, and per ticket, counts an open start up to its cap
 - [x] `--image` uses the newest image of that name; an unknown name fails before anything is started
+- [x] the plain image fits the processor of the machine type; ARM and Intel/AMD types in one list are refused before
+      anything is started
+- [x] `--nested-virtualization` switches it on for `run` and `bake`; without it the start call does not mention it
 - [x] `bake` makes the image, deletes the older one of that name with its disk copy, terminates the machine; a
       failed setup command makes no image
 - [x] a kill signal during the command terminates the machine and writes the end line; a terminate call that
@@ -140,6 +146,7 @@ allowed only for machines with the tag `spot-test`.
 | 2026-12-25 | No lock on the cost log, plain numbers | one short appended line per event; cents, not accounting | Claude |
 | 2026-12-25 | `c8g.4xlarge` first in the list; browser suites ask for `m8g.xlarge` with `--type` | cheapest per run for each kind of suite in 63 measured runs ([findings](experiments/2026-12-25_machine-size-and-type/findings.md)) | Almir („change the tool to the new shapes") |
 | 2026-12-25 | No daily limit any more (3 USD was the line of the first try); costs are reported per ticket as well | „no daily limit", „use spot no limit", „but you should know how to report the costs" | Almir |
+| 2026-12-25 | Nested virtualisation is a switch, not always on; the processor kind follows from `--type` | only the emulator needs it and only two families have it; a second option for the kind could contradict the type | Claude |
 | 2026-12-25 | Shutdown timer on the machine | „deleted after it" must hold when the runner is killed; without it a forgotten machine bills until someone notices | Claude |
 
 ## Lessons learned
