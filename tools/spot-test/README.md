@@ -18,8 +18,8 @@ In the folder whose tests are to run (a worktree, or a folder inside it):
 S=~/Documents/GitHub/mcw-wellness/ai-dev-blueprint/tools/spot-test/spot_test.py
 
 python3 $S run --image pms -- 'npm ci --prefer-offline && npm test'      # the suite; exit code = the command's
-python3 $S run --image pms --fetch e2e/report -- 'npm run e2e'           # and bring a folder back, also after a failure
-python3 $S cost                                                          # minutes and USD per day
+python3 $S run --image pms --type m8g.xlarge --fetch e2e/report -- 'npm run e2e'   # browser suite: the small machine; bring a folder back, also after a failure
+python3 $S cost                                                          # runs, minutes and USD per day and per ticket
 python3 $S list                                                          # machines alive right now
 ```
 
@@ -49,9 +49,9 @@ that image. A new bake of the same name replaces the old image.
 ## What it costs
 
 `cost` adds up machine time at the spot price of the moment the machine started (billed per second, one minute at
-least). Every run prints its own cost and the day's total. A day above 3 USD is marked: that is the line Almir set on
-2026-12-25 for deciding whether this place is right, and nothing is refused when it is passed. The log is
-`~/.spot-test/runs.jsonl`.
+least), per day and per ticket: the ticket key is read from the work folder's path, a run from any other folder counts
+as „no ticket". Every run prints its own cost and the day's total. There is no daily limit; a ticket's end comment
+names what its runs cost. The log is `~/.spot-test/runs.jsonl`.
 
 Measured on 2026-12-25 with a property management app (8,500 unit tests; an end-to-end suite with a real browser
 and a local database), `c7g.4xlarge` at 0.267 USD an hour:
@@ -62,9 +62,8 @@ and a local database), `c7g.4xlarge` at 0.267 USD an hour:
 | Unit suite | 4.7 min (45 s until the machine answers, 204 s the tests) | 0.021 USD |
 | End-to-end suite | 15.7 min | 0.070 USD |
 
-At these prices 3 USD a day is about 140 unit-suite runs or about 40 end-to-end runs. Not in the figure: the
-machine's disk and public address while it lives (about 0.01 USD an hour together) and the storage of a prepared
-image (at most 2 USD a month for one image).
+Not in the figure: the machine's disk and public address while it lives (about 0.01 USD an hour together) and the
+storage of a prepared image (at most 2 USD a month for one image).
 
 ## Which machine
 
@@ -73,12 +72,24 @@ USD per run at the spot price of the last 7 days, disk and address included:
 
 | Suite | Machine (`--type`) | Machine lived | USD per run | Processors busy |
 |---|---|---|---|---|
-| Unit (fills every processor) | `c8g.4xlarge`, 16 processors | 3.4 min | 0.016 | 98 % |
-| | `c7g.4xlarge`, 16 processors (the default) | 4.5 min | 0.020 | 99 % |
+| Unit (fills every processor) | `c8g.4xlarge`, 16 processors (the default) | 3.4 min | 0.016 | 98 % |
+| | `c7g.4xlarge`, 16 processors | 4.5 min | 0.020 | 99 % |
 | | `c8g.2xlarge`, 8 processors | 5.8 min | 0.017 | 98 % |
 | End-to-end (uses 3 processors, needs 16 GiB) | `m8g.xlarge`, 4 processors | 13.5 min | 0.025 | 65 % |
 | | `c8g.2xlarge`, 8 processors | 11.6 min | 0.033 | 38 % |
-| | `c7g.4xlarge`, 16 processors (the default) | 14.6 min | 0.066 | 20 % |
+| | `c7g.4xlarge`, 16 processors | 14.6 min | 0.066 | 20 % |
+
+The app of the end-to-end suite has changed since that table (more memory for the app, a new major version of its
+database library, tests that used to stop early now run). Measured again the same afternoon, all 144 tests, USD at the
+spot price of the start:
+
+| End-to-end, now | Runs | Machine lived | USD per run | Most memory used | Passed / failed |
+|---|---|---|---|---|---|
+| `m8g.xlarge`, 4 processors | 2 | 23.2 and 23.6 min | 0.040 | 14.8 of 15.7 GB | 142 / 2, 142 / 2 |
+| `m8g.2xlarge`, 8 processors | 1 | 20.7 min | 0.060 | 15.9 of 31.5 GB | 143 / 1 |
+| `c8g.2xlarge`, 8 processors | 1 | 23.8 min | 0.071 | 15.4 of 15.7 GB | 142 / 2 |
+
+`m8g.xlarge` stays the cheapest, and tests that run into their time limit do so on 8 processors as well.
 
 The newest ARM generation is the cheapest per run although its hour costs the most; x86 costs 30 to 55 % more per run;
 a suite that fills the processors costs about the same on any size, so there the size only decides the waiting.

@@ -233,6 +233,13 @@ class Run(Case):
         self.assertEqual(code, 0)
         self.assertEqual(self.log()[0]["type"], "big-2")
 
+    def test_without_a_type_generation_8_is_asked_for_first_and_generation_7_next(self):
+        self.cloud.no_capacity = {"c8g.4xlarge": "InsufficientInstanceCapacity"}
+
+        st.run(self.env, self.work, "npm test")
+
+        self.assertEqual(self.log()[0]["type"], "c7g.4xlarge")
+
     def test_no_capacity_in_any_type_ends_with_70_and_nothing_running(self):
         self.cloud.no_capacity = {"big-1": "InsufficientInstanceCapacity", "big-2": "SpotMaxPriceTooLow"}
 
@@ -378,7 +385,7 @@ class Cost(Case):
         st.run(self.env, self.work, "npm test")
 
         start, end = self.log()
-        self.assertEqual((start["event"], start["price"], start["type"]), ("start", 0.24, "c7g.4xlarge"))
+        self.assertEqual((start["event"], start["price"], start["type"]), ("start", 0.24, "c8g.4xlarge"))
         self.assertEqual((end["event"], end["id"], end["exit"]), ("end", start["id"], 0))
         self.assertGreaterEqual(end["seconds"], 600)
 
@@ -410,22 +417,30 @@ class Cost(Case):
 
         self.assertAlmostEqual(total["usd"], 0.24, places=3)
 
-    def test_a_day_over_3_usd_is_marked(self):
-        st.log_event(self.env, {"event": "start", "id": "i-1", "type": "x", "price": 1.0, "t": self.cloud.now(), "max_min": 600})
-        st.log_event(self.env, {"event": "end", "id": "i-1", "t": self.cloud.now(), "seconds": 4 * 3600, "exit": 0})
+    def ran(self, name, folder, seconds):
+        """One run at 1 USD an hour from this folder."""
+        st.log_event(self.env, {"event": "start", "id": name, "type": "x", "price": 1.0, "t": self.cloud.now(),
+                                "max_min": 600, "dir": folder})
+        st.log_event(self.env, {"event": "end", "id": name, "t": self.cloud.now(), "seconds": seconds, "exit": 0})
 
-        text = st.cost_report(self.env)
+    def test_cost_is_also_summed_per_ticket_read_from_the_work_folder(self):
+        self.ran("i-1", "/home/x/shop.worktrees/SHOP-12/apps/web", 3600)
+        self.ran("i-2", "/home/x/shop.worktrees/SHOP-12", 1800)
+        self.ran("i-3", "/home/x/shop.worktrees/SHOP-7", 3600)
+        self.ran("i-4", "/tmp/try-1", 3600)
 
-        self.assertIn("over 3 USD", text)
+        tickets = st.cost(self.env, by=st.ticket_of)
 
-    def test_a_day_of_exactly_3_usd_is_not_marked(self):
-        for n in range(30):
-            st.log_event(self.env, {"event": "start", "id": f"i-{n}", "type": "x", "price": 0.1, "t": self.cloud.now(), "max_min": 600})
-            st.log_event(self.env, {"event": "end", "id": f"i-{n}", "t": self.cloud.now(), "seconds": 3600, "exit": 0})
+        self.assertEqual({k: (v["runs"], v["usd"]) for k, v in tickets.items()},
+                         {"SHOP-12": (2, 1.5), "SHOP-7": (1, 1.0), "no ticket": (1, 1.0)})
 
-        text = st.cost_report(self.env)
+    def test_the_report_shows_the_days_and_the_tickets(self):
+        self.ran("i-1", "/home/x/shop.worktrees/SHOP-12", 4 * 3600)
 
-        self.assertNotIn("over 3 USD", text)
+        days, tickets = st.cost_report(self.env).split("\n\n")
+
+        self.assertRegex(days.splitlines()[1], r"^\d{4}-\d\d-\d\d +1 +240\.0 +4\.00$")
+        self.assertRegex(tickets.splitlines()[1], r"^SHOP-12 +1 +240\.0 +4\.00$")
 
     def test_a_broken_line_in_the_log_is_named(self):
         st.log_event(self.env, {"event": "start", "id": "i-1", "type": "x", "price": 1.0, "t": self.cloud.now(), "max_min": 60})
@@ -436,14 +451,6 @@ class Cost(Case):
             st.cost(self.env)
 
         self.assertIn("line 2", str(raised.exception))
-
-    def test_a_day_under_3_usd_is_not_marked(self):
-        st.log_event(self.env, {"event": "start", "id": "i-1", "type": "x", "price": 1.0, "t": self.cloud.now(), "max_min": 600})
-        st.log_event(self.env, {"event": "end", "id": "i-1", "t": self.cloud.now(), "seconds": 3600, "exit": 0})
-
-        text = st.cost_report(self.env)
-
-        self.assertNotIn("over 3 USD", text)
 
 
 class Bake(Case):
