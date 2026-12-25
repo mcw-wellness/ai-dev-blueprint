@@ -1,0 +1,87 @@
+# spot-test: a test suite on a machine that lives only for that run
+
+Starts a 16-processor machine at spot price, copies the work folder to it, runs the command, deletes the machine.
+For agents on the cloud agent box, so a product's test suite loads neither the box nor anyone's Mac.
+What it does and why: [SPEC.md](SPEC.md).
+
+```
+ agent's worktree ──rsync──►  spot machine (16 processors, lives minutes)
+        ▲                          │  the command runs, output streamed over ssh
+        └── exit code, fetched files ◄┘  then terminated
+```
+
+## Use
+
+In the folder whose tests are to run (a worktree, or a folder inside it):
+
+```bash
+S=~/Documents/GitHub/mcw-wellness/ai-dev-blueprint/tools/spot-test/spot_test.py
+
+python3 $S run --image pms -- 'npm ci --prefer-offline && npm test'      # the suite; exit code = the command's
+python3 $S run --image pms --fetch e2e/report -- 'npm run e2e'           # and bring a folder back, also after a failure
+python3 $S cost                                                          # minutes and USD per day
+python3 $S list                                                          # machines alive right now
+```
+
+What is copied: the files git knows plus the new ones it does not ignore, as they are in the folder (uncommitted
+work included). On the machine they are in `~/work`, the user is `runner` (may `sudo`), the system is Ubuntu 24.04.
+
+| Exit code | Meaning |
+|---|---|
+| the command's own | the command ran to its end |
+| 70 | no spot capacity in any of the types |
+| 71 | the run could not be carried out (copy failed, the machine never answered, a missing right): the message says why |
+| 74 | the command passed, but a `--fetch` path did not come back |
+| 75 | the cloud took the machine back mid-run: nothing is wrong with the tests, run it again |
+| 76 | the machine hit its time limit (`--max-min`, default 60) and shut itself down |
+
+## The prepared image
+
+A product prepares its image once, and again when its runtime or its dependencies change a lot:
+
+```bash
+python3 $S bake pms -- 'set -e; <install the runtime, the database, the dependencies, the browsers>'
+```
+
+The setup command runs in the copied work folder. What it leaves there (`node_modules`) is in every later run from
+that image. A new bake of the same name replaces the old image.
+
+## What it costs
+
+`cost` adds up machine time at the spot price of the moment the machine started (billed per second, one minute at
+least). Every run prints its own cost and the day's total. A day above 3 USD is marked: that is the line Almir set on
+2026-12-25 for deciding whether this place is right, and nothing is refused when it is passed. The log is
+`~/.spot-test/runs.jsonl`.
+
+Measured on 2026-12-25 with a property management app (8,500 unit tests; an end-to-end suite with a real browser
+and a local database), `c7g.4xlarge` at 0.267 USD an hour:
+
+| Run | Machine lived | Cost |
+|---|---|---|
+| Prepare the image (Node, PostgreSQL, dependencies, Chromium) | 7.8 min | 0.035 USD |
+| Unit suite | 4.7 min (45 s until the machine answers, 204 s the tests) | 0.021 USD |
+| End-to-end suite | 15.7 min | 0.070 USD |
+
+At these prices 3 USD a day is about 140 unit-suite runs or about 40 end-to-end runs. Not in the figure: the
+machine's disk and public address while it lives (about 0.01 USD an hour together) and the storage of a prepared
+image (at most 2 USD a month for one image).
+
+## Set up once per cloud account
+
+- The command-line `aws` on the box needs the right to start, describe and terminate machines, to read spot prices
+  and to make and delete images (EC2 only).
+- A security group called `spot-test` in the box's network that lets the box's own security group in on port 22:
+
+```bash
+aws ec2 create-security-group --group-name spot-test --description "ssh from the agent box to its test machines" --vpc-id <the box's network>
+aws ec2 authorize-security-group-ingress --group-id <the new group> --protocol tcp --port 22 --source-group <the box's group>
+```
+
+The machines start in the box's own subnet (read from the box's instance metadata; `SPOT_TEST_SUBNET` overrides it)
+and are reached on their private address. The subnet has to give them a way out to the internet.
+
+## Tests
+
+```bash
+cd tools/spot-test && python3 -m unittest test_spot_test
+```
