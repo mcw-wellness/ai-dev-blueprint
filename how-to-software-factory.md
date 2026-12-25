@@ -66,8 +66,13 @@ In doubt the product manager asks Fable and GPT Astra, not the owner.
 - **Documentation pages copy the structure of a popular help centre**: the answer first, the video on top, numbered
   steps with the button names in bold and a screenshot under each, „what can go wrong", how the same thing is done
   elsewhere, related features, a sidebar with search. All text in the site's translation structure.
-- **Agents work in worktrees, on their own branch**, and report numbers they ran themselves. The product manager
-  re-runs the tests before merging.
+- **Agents work in worktrees, on their own branch**, and report numbers they ran themselves.
+- **Before a branch merges: the test pass of every product the change touches, on the merged state, and it merges
+  only when the pass is green.** Each product has its whole pass as one command that runs on spot machines
+  ([tools/spot-test](tools/spot-test/README.md)); a repository with several products has one command over them that
+  asks git what changed and runs only those passes, side by side. A whole pass of everything stays on demand.
+  Measured the day the rule was written: 3 to 8 minutes and 1 to 7 US cents a pass. Why (Almir 2026-12-25, after
+  each product got its one-command pass): „lets document and script this we should than run the tests as needed".
 - **On the cloud box: one agent per Jira ticket**, wound down and deleted when the ticket is finished
   ([how-to-cloud-agent.md](how-to-cloud-agent.md), „Work on the box").
 - **Done means live.** The feature's page is published on the product's public website, listed in its help index,
