@@ -93,6 +93,13 @@ Why (Almir 2026-12-23, after Claude locked the feature database website to one n
 problem is when you add shit I was not aware of … over-prescription, which is reducing the freedom for other agents
 and adding limitations which were never discussed."
 
+**Run the work as we agreed.** Suggestions come before we agree. Once we have agreed, nothing is added on top: no
+new constraint, no new prescription to the agent.
+
+Example (Almir 2026-12-25): agreed was a library upgrade as a normal upgrade on an experiment branch, over night.
+Claude narrowed it to "one module and the numbers" and stopped there; the agent box sat idle on it for seven hours.
+"These are your additional imaginations, which we never agreed and never mentioned and never discussed."
+
 # Answer first — details below the line
 
 The scope of my answer is set by the scope of your question. Not by what I happen to know.
