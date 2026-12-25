@@ -81,7 +81,7 @@ accounts and their short names: the private file.
 - **A switch** takes effect on the next message of a running session. The setting `claude.disableAccountDialog` is
   on, so an unattended session is not stopped by „This session belongs to another account" after a switch.
 - **Automatic switching** runs as a service of Almir's user (`cswap-auto.service`, a systemd user unit, starts with
-  the box): every 60 seconds it looks at the active account, and at 90% of its 5-hour, weekly or Fable limit it moves
+  the box): every 60 seconds it looks at the active account, and at 95% of its 5-hour, weekly or Fable limit (90% until 2026-12-25) it moves
   to the account with the most left. What it did: `journalctl --user -u cswap-auto`.
 
 ## Work on the box: one agent per Jira ticket
