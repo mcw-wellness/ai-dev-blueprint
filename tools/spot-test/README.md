@@ -17,7 +17,7 @@ In the folder whose tests are to run (a worktree, or a folder inside it):
 ```bash
 S=~/Documents/GitHub/mcw-wellness/ai-dev-blueprint/tools/spot-test/spot_test.py
 
-python3 $S run --image pms -- 'npm ci --prefer-offline && npm test'      # the suite; exit code = the command's
+python3 $S run --image pms -- 'npm ci --prefer-offline && npm run db:generate && npm test'      # the suite; exit code = the command's
 python3 $S run --image pms --type m8g.xlarge --fetch e2e/report -- 'npm run e2e'   # browser suite: the small machine; bring a folder back, also after a failure
 python3 $S cost                                                          # runs, minutes and USD per day and per ticket
 python3 $S list                                                          # machines alive right now

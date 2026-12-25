@@ -18,7 +18,7 @@ sandbox cloud account] and measure consumption … if it passes 3 usd / day we s
 One command, run by an agent in its worktree:
 
 ```bash
-spot-test run --image pms -- 'npm ci --prefer-offline && npm test'
+spot-test run --image pms -- 'npm ci --prefer-offline && npm run db:generate && npm test'
 ```
 
 1. Starts one machine at spot price from a prepared image, in the box's own private subnet.
