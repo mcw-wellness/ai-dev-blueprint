@@ -85,6 +85,11 @@ In doubt the product manager asks Fable and GPT Astra, not the owner.
   updated in the feature database, the Jira ticket closed, the worktree removed, the local and the remote branch
   deleted. A fix or documentation ticket closes the same way, with only the parts of „a feature is done" that apply
   to it.
+- **Where a project has a checker, the checker closes.** The builder ends with a pull request and its evidence
+  list; a separate agent that did not build it checks that every step happened
+  ([skills/how-to-check-finished-work](skills/how-to-check-finished-work/SKILL.md)), merges and closes the ticket.
+  Who decided: Almir, 2026-12-25, after the agent that wrote the code had also been the one to decide it was
+  finished.
 - **A daily sweep cleans up old worktrees and branches**: the `worktree-sweep` skill
   ([skills/worktree-sweep](skills/worktree-sweep/SKILL.md)) removes worktrees that lose no work and were not touched
   for 24 hours, deletes merged local branches, and names the rest with their ticket.
