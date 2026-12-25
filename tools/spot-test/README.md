@@ -66,6 +66,23 @@ At these prices 3 USD a day is about 140 unit-suite runs or about 40 end-to-end 
 machine's disk and public address while it lives (about 0.01 USD an hour together) and the storage of a prepared
 image (at most 2 USD a month for one image).
 
+## Which machine
+
+Measured 2026-12-25 on 12 machine types, 63 runs ([the experiment](experiments/2026-12-25_machine-size-and-type/findings.md)).
+USD per run at the spot price of the last 7 days, disk and address included:
+
+| Suite | Machine (`--type`) | Machine lived | USD per run | Processors busy |
+|---|---|---|---|---|
+| Unit (fills every processor) | `c8g.4xlarge`, 16 processors | 3.4 min | 0.016 | 98 % |
+| | `c7g.4xlarge`, 16 processors (the default) | 4.5 min | 0.020 | 99 % |
+| | `c8g.2xlarge`, 8 processors | 5.8 min | 0.017 | 98 % |
+| End-to-end (uses 3 processors, needs 16 GiB) | `m8g.xlarge`, 4 processors | 13.5 min | 0.025 | 65 % |
+| | `c8g.2xlarge`, 8 processors | 11.6 min | 0.033 | 38 % |
+| | `c7g.4xlarge`, 16 processors (the default) | 14.6 min | 0.066 | 20 % |
+
+The newest ARM generation is the cheapest per run although its hour costs the most; x86 costs 30 to 55 % more per run;
+a suite that fills the processors costs about the same on any size, so there the size only decides the waiting.
+
 ## Set up once per cloud account
 
 - The command-line `aws` on the box needs the right to start, describe and terminate machines, to read spot prices
