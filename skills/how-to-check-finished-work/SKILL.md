@@ -39,7 +39,7 @@ For each line the answer is one of: **there** (you saw it yourself, say where), 
 | 8 | Website page | The page is in the branch and builds; it is in the help index |
 | 9 | Translations | Page, captions and voice-over exist in every language of the project's list (count them all); read at least two languages other than English |
 | 10 | Videos and screenshots | The video plays from its URL; it shows the current screen, not an older one |
-| 11 | Ticket and follow-ups | The ticket says what was done and what is left; work that was cut is a ticket of its own; the feature database is updated where the project has one |
+| 11 | Ticket and follow-ups | The ticket says what was done and what is left; work that was cut is a ticket of its own |
 | 12 | Nothing left behind | No secrets or private data in the diff; no stray files; migrations run forwards on a copy of the current database |
 
 Ask the builder when something is unclear rather than guess. A step the builder marked „not needed" is checked like
@@ -55,10 +55,12 @@ Lines 1 to 12 are looked at before the merge, on the branch. All of them „ther
 14. **Published:** the page opens on the public site in every language, the video plays there.
 15. **One real run on the live system** of the changed feature: the page opens, the button does what the ticket
     says, the log shows no new errors. Tests passing is not this step.
+16. **The feature database**, where the project has one: after that run the checker sets what a customer can use
+    today for the feature the ticket covers. The project's own instructions say how.
 
 ## The verdict
 
-- **Ready to merge:** lines 1 to 12 hold. **Done:** lines 13 to 15 hold too.
+- **Ready to merge:** lines 1 to 12 hold. **Done:** lines 13 to 16 hold too.
 - **Not passed:** the list of what is missing, each with what would count as done. It goes back to the builder,
   also when the gap shows only after the merge. Do not fix the gaps yourself: the builder has the context, and a
   checker that builds is no longer a checker.
