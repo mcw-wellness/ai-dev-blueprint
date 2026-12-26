@@ -123,8 +123,27 @@ quietly remove it.
 | Integration | Components working together, real I/O | Real database, file system, etc. | 2-30s per test |
 | UI / Component | Rendering, interaction, accessibility | DOM environment, usually mocked backend | Medium |
 | End-to-end | Full user workflows through the real system | Everything real | Slow |
+| Outside service | That a service we do not own answers our feature as the code expects | The real service with a real key; nothing of it mocked | One per integration |
 
 Sizing guidance: ~80% unit, ~15% integration, ~5% end-to-end.
+
+## One test against the real service
+
+A feature that talks to an outside service gets **one** test that calls the real service. Outside service: anything
+that is not our code and that the feature needs to answer, such as a reading or screening service with a key, a list
+the feature downloads, a storage permission, a mail or payment provider.
+
+- One is enough. When it passes, that part counts as working, and nobody has to try it by hand.
+- It is the exception to rules 8 and 10: everything else about the feature is still tested with a fake of the
+  service. A fake cannot show a missing permission, an expired key or a changed answer.
+- It is one of the tests the merge needs. Run it where the service can be reached, and read its output.
+- It runs in its own suite, not with the unit tests, and it is run once more against the live system after a release.
+- Its key is not in the repository. A missing key is asked for once.
+
+Why (Almir 2026-12-26): „for such cases we should try to have a smoke / integration test, just one is enough and if
+it works we can let it as working". That day a live feature turned out to have been failing for every user because
+its storage access lacked one permission, found by chance, and another finished feature waited a day for a person
+to try it on the live server.
 
 ## Test Data
 
