@@ -1,7 +1,7 @@
-"""Status of a cloud agent box: load, memory, and each headless ticket agent with its tokens. Runs on the box:
+"""Status of a cloud agent box: load, memory, and each ticket agent at work with its tokens. Runs on the box:
     ssh <box> python3 -I - < box_status.py
 CPU and memory come from sysstat, which has to record every minute (SKILL.md, "Set up once")."""
-import collections, datetime, glob, json, os, re, subprocess, time
+import collections, datetime, glob, json, os, re, shutil, subprocess, time
 
 USAGE = ("output_tokens", "input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")
 
@@ -83,15 +83,20 @@ def last_words(path):
 
 def average(rows, minutes, now):
     """Mean of the samples of the last `minutes`; None when there are too few to say it."""
-    values = [value for when, value in rows if 0 <= (now - when).total_seconds() <= minutes * 60 + 30]
+    values = [value for when, value in rows if 0 <= (now - when).total_seconds() <= minutes * 60]
     return sum(values) / len(values) if len(values) >= minutes - 1 else None
+
+
+def sa_files(local_now):
+    """The recorder's files of yesterday and today; it names them by the machine's local date, not by UTC."""
+    return [f"/var/log/sa/sa{day:%d}" for day in (local_now - datetime.timedelta(days=1), local_now)]
 
 
 def samples(option, column):
     env = dict(os.environ, LC_ALL="C", TZ="UTC")
     rows, header, now = [], None, datetime.datetime.now(datetime.timezone.utc)
-    for day in (now - datetime.timedelta(days=1), now):
-        for path in (f"/var/log/sa/sa{day:%d}",):
+    for path in sa_files(datetime.datetime.now()):
+        if True:
             out = subprocess.run(["sadf", "-d", path, "--", *option], capture_output=True, text=True, env=env).stdout
             for line in out.splitlines():
                 cells = line.split(";")
@@ -155,7 +160,35 @@ def cpu_line(pid, first, cores):
 
 
 # A ticket's builder (TASK.md, or TASK-<how it finishes>.md) and its checker (CHECK.md), not the project manager.
-AGENTS = r"claude -p .*/(TASK[^ /]*|CHECK)\.md"
+# Headless (`claude -p`) or as a pane in herdr (no -p).
+AGENTS = r"claude .*--append-system-prompt-file \S*/(TASK[^ /]*|CHECK)\.md"
+
+
+def pane_name(scope, folder, role):
+    """The chat's name in herdr (vault-105, vault-105-check), from its group `pm-<ticket>[-check]-<time>` or its folder."""
+    if scope:
+        return scope[len("pm-"):].rsplit("-", 1)[0].lower()
+    return os.path.basename(folder).lower() + ("-check" if role else "")
+
+
+def pane_states():
+    """Name -> state of every chat herdr knows (working, idle, done, blocked, unknown); {} where there is no herdr."""
+    herdr = shutil.which("herdr") or os.path.expanduser("~/.local/bin/herdr")
+    if not os.path.exists(herdr):
+        return {}
+    r = subprocess.run([herdr, "agent", "list"], capture_output=True, text=True, timeout=60)
+    if r.returncode != 0:  # herdr is installed and does not answer: said in the report, the headless agents still listed
+        print(f"herdr did not answer ({(r.stderr or r.stdout).strip()[:200]}): every chat in a pane is listed as at work")
+        return {}
+    return {a.get("name"): a["agent_status"] for a in json.loads(r.stdout)["result"]["agents"]}
+
+
+def at_work(cmdline, state):
+    """A headless chat works while it lives. A chat in a pane stays there after its turn has ended: herdr says
+    whether it works. A pane chat herdr does not know is shown, not hidden."""
+    if re.search(r"claude -p ", cmdline):
+        return True
+    return state in (None, "working", "unknown")
 
 
 def main():
@@ -172,8 +205,21 @@ def main():
     print("Memory  5 min:", show(average(used, 5, now)), "| 15 min:", show(average(used, 15, now)),
           f"| now: {100 * (1 - memory['MemAvailable'] / total):.0f}%")
     print("Load    1/5/15 min:", *os.getloadavg())
-    pids = subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", AGENTS], capture_output=True, text=True).stdout.split()
-    print("Agents:", len(pids))
+    found = subprocess.run(["pgrep", "-u", str(os.getuid()), "-f", AGENTS], capture_output=True, text=True).stdout.split()
+    states, pids, seen = pane_states(), [], 0
+    for pid in found:
+        try:
+            with open(f"/proc/{pid}/cmdline") as f:
+                cmdline = f.read().replace("\0", " ")
+            folder = os.readlink(f"/proc/{pid}/cwd")
+        except FileNotFoundError:  # it ended while we looked
+            continue
+        seen += 1
+        if at_work(cmdline, states.get(pane_name(scope_of(pid)[0], folder, " checker" if "/CHECK.md" in cmdline else ""))):
+            pids.append(pid)
+    print("Agents at work:", len(pids))
+    if seen > len(pids):
+        print("Open chats not at work (their turn has ended, or they wait at a question; still in their pane):", seen - len(pids))
     first = {pid: (time.time(), cpu_seconds(scope_of(pid)[1])) for pid in pids if scope_of(pid)[1]}
     first = {pid: v for pid, v in first.items() if v[1] is not None}
     if first:

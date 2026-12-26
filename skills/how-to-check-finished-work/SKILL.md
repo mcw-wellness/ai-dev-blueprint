@@ -34,7 +34,7 @@ For each line the answer is one of: **there** (you saw it yourself, say where), 
 | 3 | Tests exist for the change | Tests that would fail without the change. New behaviour without a test is missing |
 | 4 | Tests passed | Output of a run on the final commit, for every suite that applies to the change: which suites, where they ran, the numbers. A suite that applies and was not run is missing, even when the builder names it. If no output of the final commit exists, run the small tests yourself and send the heavy ones where the project sends them |
 | 5 | Code review happened | The reviewers' own output (not „review done"); an output that says „no findings" counts. For a risky change (money, messages to people, authorities, live data) the second reviewer too |
-| 6 | Every finding was dealt with | For each finding: the commit that fixes it, opened and read, or the reason it was left, which you judge. A fix made after the last review was itself not reviewed: say so |
+| 6 | Every finding was dealt with | For each finding: the commit that fixes it, opened and read, or the reason it was left, which you judge. A fix made after a reviewer's last look was not reviewed by that reviewer: when that reviewer was due for the change, this line is missing until they have seen it |
 | 7 | Documentation | The feature's page or the changed documentation, in the branch |
 | 8 | Website page | The page is in the branch and builds; it is in the help index |
 | 9 | Translations | Page, captions and voice-over exist in every language of the project's list (count them all); read at least two languages other than English |

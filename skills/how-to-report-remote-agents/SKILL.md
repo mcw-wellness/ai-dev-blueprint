@@ -14,7 +14,7 @@ ssh <box> python3 -I - < ~/.claude/skills/how-to-report-remote-agents/box_status
 
 `<box>`: the short name in the private file, „Cloud agent box". Look every time; never answer from an earlier look.
 
-The script prints CPU and memory (5 and 15 minutes), and for each agent: ticket key (its folder), running time, tokens,
+The script prints CPU and memory (5 and 15 minutes), how many agents are at work and how many open chats have ended their turn (a chat in a herdr pane stays there after its turn), and for each agent at work: ticket key (its folder), running time, tokens,
 what they would cost on the API, and the last thing it said. The ticket's title and state come from Jira, with the project's Jira tool.
 
 ## The answer
