@@ -136,9 +136,12 @@ the feature downloads, a storage permission, a mail or payment provider.
 - One is enough. When it passes, that part counts as working, and nobody has to try it by hand.
 - It is the exception to rules 8 and 10: everything else about the feature is still tested with a fake of the
   service. A fake cannot show a missing permission, an expired key or a changed answer.
-- It is one of the tests the merge needs. Run it where the service can be reached, and read its output.
+- Run it before the merge, where the service can be reached, and read its output.
+- The agent cannot run it, or it needs a person (a missing key, a real phone, a passport): the work is merged all the
+  same, and the test becomes a ticket of its own for a person, linked, with complete steps. (Almir 2026-12-31: „lets
+  merge those and than lets keep it open for us to test".)
 - It runs in its own suite, not with the unit tests, and it is run once more against the live system after a release.
-- Its key is not in the repository. A missing key is asked for once.
+- Its key is not in the repository. A missing key is asked for in that ticket.
 
 Why (Almir 2026-12-26): „for such cases we should try to have a smoke / integration test, just one is enough and if
 it works we can let it as working". That day a live feature turned out to have been failing for every user because
