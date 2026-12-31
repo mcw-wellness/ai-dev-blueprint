@@ -24,9 +24,11 @@ account's folder). Any profile can use it.
 **Every message, reply and conversation with someone who is not family goes through the business account. Messages
 to family go through the personal account.** It holds for everything Claude sends, in every project.
 
+**A chat that already runs on the personal number stays there.** When someone who is not family wrote to the personal
+number, or the conversation with them is there, read it and answer it from the personal account. Conversations that
+start from now on go through the business account.
+
 - The commands are the same for both; the `WA_HOME=…` prefix picks the business account, no prefix is the personal one.
-- Someone who wrote to the personal number before has their history in the personal folder: read it there, answer
-  from the business account.
 - The business folder only knows the chats of the business account. A person with no chat there yet is addressed by
   JID: `<number in international form, digits only>@s.whatsapp.net`.
 - Each account has its own messages, its own lock and its own `sent.log`.
@@ -37,6 +39,9 @@ to family go through the personal account.** It holds for everything Claude send
 Why (Almir 2026-12-24, the day after the business account was set up): „all of the communication with all
 non-family people, responses, WhatsApp messages and things like that from now on go through business account, and all
 of the messages … to my family … are going through my personal account … a clear separation about those two".
+The chats that stay on the personal number (Almir, the same day, when a lead answered in a chat on the personal
+number): „its not on busines but on private so lets keep those communiations there still … not to confuse people".
+Before, for a few hours: read such a chat in the personal folder, answer from the business account.
 
 ```bash
 WA=~/.claude/skills/whatsapp/wa.mjs

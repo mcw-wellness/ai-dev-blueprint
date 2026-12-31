@@ -14,15 +14,23 @@ Run:
 python3 ~/.claude/skills/ai-usage/ai-usage.py
 ```
 
-It discovers every Claude profile (`~/.claude`, `~/.claude-*`) and the one Codex
-profile (`~/.codex`) on this machine and, per profile, prints: logged-in email and plan, login expiry,
-and each limit's % used with its reset time (session 5h, weekly, per-model weekly such as Fable,
-Codex primary/secondary windows, credits, extra usage).
+It prints, per account: logged-in email and plan, login expiry, and each limit's % used with its reset time
+(session 5h, weekly, per-model weekly such as Fable, Codex primary/secondary windows, credits, extra usage).
+Three sections:
+
+- **CLAUDE:** every profile folder (`~/.claude`, `~/.claude-*`) that is not on a claude-swap account.
+- **CLAUDE-SWAP:** the accounts claude-swap rotates, from `cswap list --json`, under their short names; the active
+  one and those held out of the rotation are marked. A profile folder signed in to one of these accounts is not read
+  itself: only claude-swap renews those tokens, so the folder showed "access token expired" a few hours after a
+  login (Almir 2026-12-25: „how come token expired, I logged in on all those last night"). Without `cswap` on the
+  machine the section is absent and every folder is read.
+- **CODEX:** the one Codex profile (`~/.codex`).
 
 ## Answering
 
 - Answer the question asked from the output — don't paste the whole dump. A table per product
   (profile · account · plan · used % · resets · login expiry) is usually right.
+- The plan of a claude-swap account is its label and tier (`Ultra · default_claude_max_20x` → „Ultra, Max 20x").
 - **Every table of accounts has a plan column**: the kind and size of the account, from the end of the profile's
   first line in the output (`max · default_claude_max_20x` → „Max 20x", `team · default_claude_max_5x` →
   „Team, Max 5x", Codex `pro` → „Pro"). A plan name that does not say its size is shown as the script prints it.

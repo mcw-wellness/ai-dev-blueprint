@@ -166,5 +166,73 @@ class AskOnce(unittest.TestCase):
         self.assertEqual(au.ask_once("claude:a", self.ok, lambda: 1600, self.file), ({"n": 2}, None))
 
 
+def swap_account(**over):
+    return {"number": 2, "email": "shop@example.com", "organizationName": "Shop", "organizationUuid": "org-shop",
+            "alias": "shop",
+            "usageStatus": "ok", "loginExpiresAt": "2030-01-23T04:36:28Z",
+            "plan": {"label": "Ultra", "tier": "default_claude_max_20x"},
+            "usage": {"sevenDay": {"pct": 71.0, "resetsAt": "2030-01-02T21:00:00+00:00"},
+                      "scoped": [{"pct": 100.0, "resetsAt": "2030-01-02T21:00:00+00:00", "name": "Fable"}]}} | over
+
+
+class SwapReport(unittest.TestCase):
+    """Almir 2026-12-25: the accounts claude-swap rotates are read from claude-swap, which keeps their tokens
+    fresh; their old profile folders showed 'access token expired' the morning after he had logged in."""
+
+    def test_first_line_has_the_address_the_organization_and_the_plan_with_its_size(self):
+        self.assertEqual(au.swap_report(swap_account())[0], "shop@example.com  Shop · Ultra · default_claude_max_20x")
+
+    def test_each_limit_claude_swap_knows_is_a_line(self):
+        lines = au.swap_report(swap_account())
+        self.assertRegex(lines[1], r"^login expires   ")
+        self.assertRegex(lines[2], r"^weekly \(all\)    .* 71% used  resets ")
+        self.assertRegex(lines[3], r"^weekly Fable    .*100% used  resets ")
+        self.assertEqual(len(lines), 4)
+
+    def test_the_five_hour_limit_is_shown_when_there_is_one(self):
+        usage = {"fiveHour": {"pct": 7.0, "resetsAt": "2030-01-02T21:00:00+00:00"}}
+        self.assertRegex(au.swap_report(swap_account(usage=usage))[2], r"^session \(5h\)    .*  7% used  resets ")
+
+    def test_the_active_account_and_one_held_out_of_the_rotation_are_marked(self):
+        self.assertIn("· active", au.swap_report(swap_account(active=True))[0])
+        self.assertIn("· held out of the rotation", au.swap_report(swap_account(disabled=True))[0])
+
+    def test_numbers_claude_swap_could_not_refresh_are_its_last_good_ones_with_a_mark(self):
+        a = swap_account(usageStatus="rate_limited", usage=None,
+                         lastGoodUsage={"sevenDay": {"pct": 40.0, "resetsAt": "2030-01-02T21:00:00+00:00"}})
+        lines = au.swap_report(a)
+        self.assertEqual(lines[2], "last known numbers (claude-swap: usage rate_limited)")
+        self.assertRegex(lines[3], r"^weekly \(all\)    .* 40% used")
+
+    def test_an_account_without_any_numbers_says_so(self):
+        lines = au.swap_report(swap_account(usageStatus="unavailable", usage=None))
+        self.assertEqual(lines[2:], ["no numbers (claude-swap: usage unavailable)"])
+
+    def test_a_window_without_a_percent_is_shown_without_one(self):
+        lines = au.swap_report(swap_account(usage={"sevenDay": {"pct": None}}))
+        self.assertEqual(lines[2], "weekly (all)    no number")
+
+    def test_an_account_the_server_refuses_is_marked(self):
+        usage = {"sevenDay": {"pct": 10.0}, "rejected": {"retryAfterS": 60, "resetsAt": "2030-01-02T21:00:00+00:00"}}
+        self.assertRegex(au.swap_report(swap_account(usage=usage))[-1], r"^REFUSED by the server until ")
+
+    def test_extra_usage_is_a_line(self):
+        usage = {"spend": {"used": 158.77, "limit": 200.0, "pct": 79.4, "currency": "USD"}}
+        self.assertEqual(au.swap_report(swap_account(usage=usage))[-1], "extra usage     158.77 / 200.00 USD")
+
+
+class OutsideSwap(unittest.TestCase):
+    def test_a_profile_folder_on_a_claude_swap_account_is_not_read_itself(self):
+        folders = [("default", "shop@example.com", "org-shop"), ("tux", "tux@example.com", "org-tux"),
+                   ("threads", None, None)]
+        self.assertEqual(au.outside_swap(folders, [swap_account()]), ["tux", "threads"])
+
+    def test_the_same_address_in_another_organization_is_another_account(self):
+        self.assertEqual(au.outside_swap([("work", "shop@example.com", "org-other")], [swap_account()]), ["work"])
+
+    def test_without_claude_swap_every_folder_is_read(self):
+        self.assertEqual(au.outside_swap([("default", "shop@example.com", "org-shop")], []), ["default"])
+
+
 if __name__ == "__main__":
     unittest.main()

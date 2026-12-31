@@ -2,6 +2,8 @@
 """ai-usage — remaining Claude Code / Codex quota for every local profile.
 
 Profiles: ~/.claude, ~/.claude-*  (credentials in macOS Keychain)
+          the accounts of claude-swap (`cswap list --json`), which keeps their tokens fresh; a profile
+          folder signed in to one of them is not read itself
           ~/.codex   (credentials in ~/.codex/auth.json; the only Codex home)
 
 Read-only: never refreshes or rewrites tokens (that would rotate them out
@@ -17,6 +19,7 @@ import fcntl
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -251,6 +254,55 @@ def claude_report(d: Path) -> list[str]:
     return out
 
 
+# ---------- claude-swap ----------
+
+def swap_accounts() -> list[dict]:
+    """The accounts claude-swap manages, with the usage it keeps for them; none where it is not installed."""
+    if not shutil.which("cswap"):
+        return []
+    r = subprocess.run(["cswap", "list", "--json"], capture_output=True, text=True, timeout=60)
+    if r.returncode != 0:
+        raise ProfileError(f"cswap list --json failed ({r.returncode}): {r.stderr.strip()[:200]}")
+    return json.loads(r.stdout)["accounts"]
+
+
+def swap_report(a: dict) -> list[str]:
+    """One claude-swap account, in the lines of claude_report (Almir 2026-12-25: its old profile folder showed
+    'access token expired' the morning after he had logged in, because only claude-swap renews the token)."""
+    plan = a.get("plan") or {}
+    marks = (" · active" if a.get("active") else "") + (" · held out of the rotation" if a.get("disabled") else "")
+    out = [f"{a['email']}  {DIM}{a.get('organizationName', '')} · {plan.get('label')} · {plan.get('tier')}{marks}{RST}"]
+    if a.get("loginExpiresAt"):
+        out.append(f"login expires   {when(iso(a['loginExpiresAt']))}")
+    status = a.get("usageStatus")
+    u = a.get("usage") or a.get("lastGoodUsage")
+    if not u:
+        return out + [f"{YEL}no numbers (claude-swap: usage {status}){RST}"]
+    if status != "ok":
+        out.append(f"{YEL}last known numbers (claude-swap: usage {status}){RST}")
+    limits = [(label, u[key]) for label, key in (("session (5h)", "fiveHour"), ("weekly (all)", "sevenDay"))
+              if u.get(key)] + [(f"weekly {lim['name']}", lim) for lim in u.get("scoped") or []]
+    for label, lim in limits:
+        if lim.get("pct") is None:
+            out.append(f"{label:<15} no number")
+            continue
+        reset = f"resets {when(iso(lim['resetsAt']))}" if lim.get("resetsAt") else ""
+        out.append(f"{label:<15} {bar(lim['pct'])}  {reset}".rstrip())
+    if u.get("spend"):
+        out.append(f"{'extra usage':<15} {u['spend']['used']:.2f} / {u['spend']['limit']:.2f} {u['spend']['currency']}")
+    if u.get("rejected"):
+        until = u["rejected"].get("resetsAt")
+        out.append(f"{RED}REFUSED by the server{' until ' + when(iso(until)) if until else ''}{RST}")
+    return out
+
+
+def outside_swap(folders, accounts) -> list:
+    """[(profile folder, its address, its organization)] → the folders ai-usage reads itself: those not on a
+    claude-swap account. An account is an address in an organization, as in claude-swap."""
+    swapped = {(a["email"], a.get("organizationUuid")) for a in accounts}
+    return [folder for folder, email, org in folders if (email, org) not in swapped]
+
+
 # ---------- Codex ----------
 
 def codex_profiles():
@@ -306,9 +358,9 @@ def codex_report(d: Path) -> list[str]:
 
 # ---------- main ----------
 
-def run(fn, d):
+def run(fn):
     try:
-        return fn(d), None
+        return fn(), None
     except Exception as e:  # reported per profile below and fails the exit code
         return None, f"{type(e).__name__}: {e}"
 
@@ -343,26 +395,34 @@ def main():
         # The profile this Claude runs on: an argument, else its CLAUDE_CONFIG_DIR (absent = default).
         here = Path(os.environ.get("CLAUDE_CONFIG_DIR") or HOME / ".claude")
         return main_switch_hint(sys.argv[2] if len(sys.argv) > 2 else profile_name(here))
-    jobs = [("CLAUDE", d, claude_report) for d in claude_profiles()] + \
-           [("CODEX", d, codex_report) for d in codex_profiles()]
+    # claude-swap failing must not take the other accounts' numbers with it: every folder is read then, and the
+    # failure is an ERROR line of its own that fails the exit code.
+    accounts, swap_error = run(swap_accounts)
+    folders = []
+    for d in claude_profiles():
+        acct, _ = run(lambda d=d: oauth_account(d))  # an unreadable folder stays in: claude_report reports it
+        folders.append((d, (acct or {}).get("emailAddress"), (acct or {}).get("organizationUuid")))
+    jobs = [("CLAUDE", profile_name(d), lambda d=d: claude_report(d)) for d in outside_swap(folders, accounts or [])] + \
+           [("CLAUDE-SWAP", a.get("alias") or str(a["number"]), lambda a=a: swap_report(a)) for a in accounts or []] + \
+           ([("CLAUDE-SWAP", "cswap", lambda: (_ for _ in ()).throw(ProfileError(swap_error)))] if swap_error else []) + \
+           [("CODEX", profile_name(d), lambda d=d: codex_report(d)) for d in codex_profiles()]
     with ThreadPoolExecutor(len(jobs)) as ex:
-        results = list(ex.map(lambda j: run(j[2], j[1]), jobs))
+        results = list(ex.map(lambda j: run(j[2]), jobs))
 
     print(f"{DIM}{datetime.now().strftime('%a %d %b %H:%M')}{RST}")
     failed, section = False, None
-    for (prod, d, _), (lines, err) in zip(jobs, results):
+    for (prod, name, _), (lines, err) in zip(jobs, results):
         if prod != section:
             section = prod
             print(f"\n{BOLD}{prod}{RST}")
-        name = profile_name(d)
-        print(f"  {BOLD}{name:<9}{RST}", end="")
+        print(f"  {BOLD}{name:<12}{RST}", end="")
         if err:
             failed = True
             print(f"{RED}ERROR {err}{RST}")
             continue
         print(lines[0])
         for line in lines[1:]:
-            print(f"  {'':<9}  {line}")
+            print(f"  {'':<12}  {line}")
     sys.exit(1 if failed else 0)
 
 
