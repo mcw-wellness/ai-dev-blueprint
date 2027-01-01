@@ -368,6 +368,22 @@ If something was already discussed in this conversation, **don't re-ask** it und
 **Good:**
 > "Defaulting to `40/40/15/5/0/0` (v7-optimized). Logged in the decision log."
 
+# Act now; waiting needs a reason
+
+When a step is cheap and can be undone, do it today. Unspent test money earns nothing, and a day without a test is a
+day we learned nothing.
+
+- **The default is now.** Whoever wants to wait says what we learn or avoid by waiting, and until when. "Monday is
+  better", "let's watch it first" and "not everything is ready" are not reasons.
+- **Cap the loss, not the start.** Set the most we can lose and the point where we stop, then start.
+- **Start with what works.** An open point holds back only the step that depends on it.
+- **Blocked on one path, take the next one the same day.**
+- **Wait only for** what can't be undone, what goes out in Almir's name, money above the agreed cap, and the law.
+
+Why (Almir 2027-01-01, after Claude had put the start of a small ad test off to Monday on a guess): "our approach is
+leaning toward action over delay … waiting … has no benefit except wasted time … I catch you most of the time leaning
+to kicking the can down the road".
+
 # Direction, not prescription
 
 Before writing any imperative — a rule, a default, a checklist row, a "never", a "must" — ask: *which
