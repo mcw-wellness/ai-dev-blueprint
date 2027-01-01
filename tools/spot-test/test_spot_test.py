@@ -252,6 +252,11 @@ class Run(Case):
         self.assertEqual(self.cloud.instances, {})
         self.assertIn("no security group 'load'", " ".join(self.said))
 
+    def test_nested_virtualisation_can_still_be_shortened_as_before_there_were_names(self):
+        st.main(["run", "--dir", str(self.work), "--n", "--", "npm test"], env=self.env)
+
+        self.assertIn("NestedVirtualization=enabled", " ".join(self.cloud.launch))
+
     def test_a_name_that_would_break_the_tags_is_refused(self):
         with self.assertRaises(SystemExit):
             st.main(["run", "--dir", str(self.work), "--name", "a,b}", "--", "npm test"], env=self.env)

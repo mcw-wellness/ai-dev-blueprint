@@ -513,7 +513,7 @@ def main(argv=None, env=None):
                            help=f"its security group, e.g. one whose machines reach each other (default: {GROUP})")
         p.add_argument("--dir", default=".", help="the work folder (default: here)")
         p.add_argument("--type", help="instance types, tried in this order: " + ",".join(TYPES))
-        p.add_argument("--nested-virtualization", action="store_true",
+        p.add_argument("--nested-virtualization", "--n", action="store_true",  # --n: what it could be shortened to before --name
                        help="the machine can run virtual machines itself, e.g. the Android emulator (Intel types: c8i, m8i)")
         p.add_argument("--max-min", type=minutes, default=60 if name == "run" else 90,
                        help="the machine shuts itself down after this many minutes")
