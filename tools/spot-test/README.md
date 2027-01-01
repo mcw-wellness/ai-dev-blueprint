@@ -121,6 +121,16 @@ aws ec2 create-security-group --group-name spot-test --description "ssh from the
 aws ec2 authorize-security-group-ingress --group-id <the new group> --protocol tcp --port 22 --source-group <the box's group>
 ```
 
+**Several machines that work together** (a server, its database and a load generator, each on its own): give each a name and put
+them into a security group of their own, whose members reach each other. `--name` sets the machine's name in the cloud (the tag
+`spot-test=1`, by which `list` finds it, stays); `--group` names another security group than `spot-test`. Make that group like the
+one above, with one more rule that lets its own members in, and delete it when its machines are gone. Without the two options
+nothing changes.
+
+```bash
+python3 $S run --name load-db --group load --max-min 90 -- './serve-the-database.sh'
+```
+
 The machines start in the box's own subnet (read from the box's instance metadata; `SPOT_TEST_SUBNET` overrides it)
 and are reached on their private address. The subnet has to give them a way out to the internet.
 
