@@ -83,6 +83,10 @@ Defaults: `c8g.4xlarge` (16 processors, 32 GB, ARM like the box and the Macs), t
 `m7g.4xlarge` when the one before has no spot capacity; a suite that needs another shape names it with `--type`; 40 GB disk; region and subnet read from the box's own instance metadata
 (`SPOT_TEST_SUBNET`, `AWS_DEFAULT_REGION` override them).
 
+A machine is named `spot-test-<work folder>` and is in the security group `spot-test`. `run --name` gives it another name and
+`run --group` another security group of the same network, for machines that have to reach each other; the tag `spot-test=1` stays
+on every machine, so `list` shows it. A group that is not there starts no machine.
+
 Access to the machine: a new ssh key per run, its public half handed over in the machine's start script; the private
 half is deleted with the run.
 

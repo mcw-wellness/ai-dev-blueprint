@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run a command (a test suite) on a machine that lives only for that run, at spot price. See SPEC.md and README.md.
 
-    spot_test.py run  [--image NAME] [--fetch PATH]... [--type T,T] [--max-min 60] [--dir .] -- '<command>'
+    spot_test.py run  [--image NAME] [--fetch PATH]... [--type T,T] [--max-min 60] [--dir .] [--name N] [--group G] -- '<command>'
     spot_test.py bake NAME [--from NAME] [--dir .] -- '<setup command>'
     spot_test.py list
     spot_test.py cost
@@ -29,6 +29,7 @@ NEXT_TYPE = {"InsufficientInstanceCapacity", "SpotMaxPriceTooLow", "Unsupported"
 PLAIN_IMAGE = ("099720109477", "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-{arch}-server-*")  # Canonical, Ubuntu 24.04
 USER = "runner"
 DISK_GB = 40
+GROUP = "spot-test"  # the security group of a machine that is given no other
 SSH_WAIT_S = 300
 IMAGE_WAIT_S = 1800
 EXIT_NO_CAPACITY, EXIT_FAILURE, EXIT_FETCH_FAILED, EXIT_TAKEN_BACK, EXIT_TIME_LIMIT = 70, 71, 74, 75, 76
@@ -183,8 +184,10 @@ chmod 600 /home/{USER}/.ssh/authorized_keys
 class Machine:
     """One spot machine. Use as a context manager: leaving it terminates the machine and writes the end line."""
 
-    def __init__(self, env, what, image_name, types, max_min, folder, nested=False):
+    def __init__(self, env, what, image_name, types, max_min, folder, nested=False, name=None, group=None):
         self.env, self.what, self.max_min, self.folder = env, what, max_min, Path(folder)
+        self.name = name or f"spot-test-{self.folder.resolve().name}"
+        self.group = group or GROUP
         self.types = types or TYPES
         self.nested = nested
         self.image = find_image(env, image_name, self.types)
@@ -209,17 +212,17 @@ class Machine:
     def _start(self):
         env = self.env
         subnet = aws(env, "describe-subnets", "--subnet-ids", env.subnet)["Subnets"][0]
-        groups = aws(env, "describe-security-groups", "--filters", "Name=group-name,Values=spot-test",
+        groups = aws(env, "describe-security-groups", "--filters", f"Name=group-name,Values={self.group}",
                      f"Name=vpc-id,Values={subnet['VpcId']}")["SecurityGroups"]
         if not groups:
-            raise Failure("no security group 'spot-test' in the box's network: see README.md, „Set up once“")
+            raise Failure(f"no security group '{self.group}' in the box's network: see README.md, „Set up once“")
         key = self.tmp / "key"
         code, _, err = env.sh(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", "spot-test", "-f", str(key)])
         if code != 0:
             raise Failure(f"ssh-keygen: {err.strip()}")
         script = self.tmp / "start.sh"
         script.write_text(start_script(Path(f"{key}.pub").read_text().strip(), self.max_min))
-        tags = f"Tags=[{{Key=spot-test,Value=1}},{{Key=Name,Value=spot-test-{self.folder.resolve().name}}}]"
+        tags = f"Tags=[{{Key=spot-test,Value=1}},{{Key=Name,Value={self.name}}}]"
         signals = {signal.SIGTERM, signal.SIGHUP, signal.SIGINT}
         signal.pthread_sigmask(signal.SIG_BLOCK, signals)  # a kill between the start call and the start line would
         try:                                               # leave a machine nobody knows about
@@ -403,8 +406,8 @@ def or_no_capacity(command):
 
 
 @or_no_capacity
-def run(env, folder, command, image=None, types=None, max_min=60, fetch=(), nested=False):
-    with Machine(env, "run", image, types, max_min, folder, nested) as machine:
+def run(env, folder, command, image=None, types=None, max_min=60, fetch=(), nested=False, name=None, group=None):
+    with Machine(env, "run", image, types, max_min, folder, nested, name, group) as machine:
         machine.copy()
         code = machine.command(command)
         if fetch and not machine.gone:
@@ -480,6 +483,13 @@ def split_command(argv):
     return argv[:cut], words[0] if len(words) == 1 else shlex.join(words)
 
 
+def tag_word(text):
+    """A name for a tag or a security group: nothing that would end the value in the cloud's own notation."""
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,120}", text):
+        raise argparse.ArgumentTypeError("letters, digits, dot, dash and underscore only")
+    return text
+
+
 def minutes(text):
     value = int(text)
     if value < 1:
@@ -498,9 +508,12 @@ def main(argv=None, env=None):
         else:
             p.add_argument("--image", help="the prepared image to start from (default: plain Ubuntu)")
             p.add_argument("--fetch", action="append", default=[], help="path in the work folder to copy back")
+            p.add_argument("--name", type=tag_word, help="the machine's name in the cloud (default: spot-test-<work folder>)")
+            p.add_argument("--group", type=tag_word,
+                           help=f"its security group, e.g. one whose machines reach each other (default: {GROUP})")
         p.add_argument("--dir", default=".", help="the work folder (default: here)")
         p.add_argument("--type", help="instance types, tried in this order: " + ",".join(TYPES))
-        p.add_argument("--nested-virtualization", action="store_true",
+        p.add_argument("--nested-virtualization", "--n", action="store_true",  # --n: what it could be shortened to before --name
                        help="the machine can run virtual machines itself, e.g. the Android emulator (Intel types: c8i, m8i)")
         p.add_argument("--max-min", type=minutes, default=60 if name == "run" else 90,
                        help="the machine shuts itself down after this many minutes")
@@ -525,7 +538,7 @@ def main(argv=None, env=None):
     try:
         if args.what == "run":
             return run(env, args.dir, command, args.image, types, args.max_min, args.fetch,
-                       args.nested_virtualization)
+                       args.nested_virtualization, args.name, args.group)
         return bake(env, args.dir, args.name, command, args.base, types, args.max_min,
                     args.nested_virtualization)
     except Failure as e:

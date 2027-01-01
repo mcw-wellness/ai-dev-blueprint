@@ -13,6 +13,7 @@ class FakeCloud:
         self.tmp = Path(tmp)
         self.t = 1_800_000_000.0
         self.instances = {}
+        self.groups = {"spot-test"}
         self.images = []
         self.snapshots = set()
         self.no_capacity = {}          # instance type -> error code
@@ -87,7 +88,8 @@ class FakeCloud:
         if op == "describe-subnets":
             return j({"Subnets": [{"VpcId": "vpc-1", "AvailabilityZone": "zone-a"}]})
         if op == "describe-security-groups":
-            return j({"SecurityGroups": [{"GroupId": "sg-1"}]})
+            self.group_asked = next(f for f in argv if f.startswith("Name=group-name,Values=")).split("=")[-1]
+            return j({"SecurityGroups": [{"GroupId": f"sg-of-{self.group_asked}"}] if self.group_asked in self.groups else []})
         if op == "describe-images":
             wanted = [f for f in argv if f.startswith("Name=tag:spot-test-image")]
             if wanted:
@@ -220,6 +222,44 @@ class Run(Case):
 
         self.assertIn("MarketType=spot", " ".join(self.cloud.launch))
         self.assertEqual(self.cloud._opt(self.cloud.launch, "--instance-initiated-shutdown-behavior"), "terminate")
+
+    def test_without_a_name_and_a_group_the_machine_is_named_after_the_work_folder_and_is_in_the_group_spot_test(self):
+        st.run(self.env, self.work, "npm test")
+
+        tags = " ".join(self.cloud.launch)
+        self.assertIn("{Key=spot-test,Value=1}", tags)
+        self.assertIn("{Key=Name,Value=spot-test-work}", tags)
+        self.assertEqual(self.cloud._opt(self.cloud.launch, "--security-group-ids"), "sg-of-spot-test")
+
+    def test_a_machine_can_be_given_a_name_of_its_own_and_keeps_the_tag_it_is_found_by(self):
+        st.main(["run", "--dir", str(self.work), "--name", "load-db", "--", "npm test"], env=self.env)
+
+        tags = " ".join(self.cloud.launch)
+        self.assertIn("{Key=Name,Value=load-db}", tags)
+        self.assertIn("{Key=spot-test,Value=1}", tags)
+
+    def test_a_machine_can_be_put_into_another_security_group(self):
+        self.cloud.groups.add("load")
+
+        st.main(["run", "--dir", str(self.work), "--group", "load", "--", "npm test"], env=self.env)
+
+        self.assertEqual(self.cloud._opt(self.cloud.launch, "--security-group-ids"), "sg-of-load")
+
+    def test_a_security_group_that_is_not_there_starts_no_machine_and_is_named(self):
+        code = st.main(["run", "--dir", str(self.work), "--group", "load", "--", "npm test"], env=self.env)
+
+        self.assertEqual(code, st.EXIT_FAILURE)
+        self.assertEqual(self.cloud.instances, {})
+        self.assertIn("no security group 'load'", " ".join(self.said))
+
+    def test_nested_virtualisation_can_still_be_shortened_as_before_there_were_names(self):
+        st.main(["run", "--dir", str(self.work), "--n", "--", "npm test"], env=self.env)
+
+        self.assertIn("NestedVirtualization=enabled", " ".join(self.cloud.launch))
+
+    def test_a_name_that_would_break_the_tags_is_refused(self):
+        with self.assertRaises(SystemExit):
+            st.main(["run", "--dir", str(self.work), "--name", "a,b}", "--", "npm test"], env=self.env)
 
     def test_files_deleted_in_the_work_folder_are_not_copied(self):
         st.run(self.env, self.work, "npm test")
